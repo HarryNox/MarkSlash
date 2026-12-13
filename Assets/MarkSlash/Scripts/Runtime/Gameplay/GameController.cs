@@ -28,6 +28,7 @@ namespace MarkSlash.Gameplay
         [SerializeField] Camera gameCamera;
         [SerializeField] Hero hero;
         [SerializeField] Enemy enemyPrefab;
+        [SerializeField] Boss bossPrefab;
         [SerializeField] Transform enemyRoot;
         [SerializeField] StrokeInput strokeInput;
         [SerializeField] MissMarker missMarker;
@@ -52,12 +53,38 @@ namespace MarkSlash.Gameplay
         public SymbolId? TutorialSymbol => State == GameState.Tutorial && _tutorialQueue.Count > 0 ? _tutorialQueue.Peek() : (SymbolId?)null;
         public RecognitionResult LastRecognition { get; private set; }
         public int MissCount { get; private set; }
+        public StageContent Stage => _stage;
+        public Boss CurrentBoss => _boss;
+        public bool BossDefeated => _bossDefeated;
+        public float StageTime => _stageTime;
+
+        public Arena Arena
+        {
+            get
+            {
+                var arena = Arena.Reference;
+                arena.halfHeight = gameCamera.orthographicSize;
+                arena.halfWidth = arena.halfHeight * gameCamera.aspect;
+                arena.spawnMargin = spawnMargin;
+                arena.heroRadius = hero.Radius;
+                arena.enemyRadius = enemyPrefab.Radius;
+                if (bossPrefab != null)
+                    arena.bossRadius = bossPrefab.Radius;
+                arena.invulnerableDuration = invulnerableDuration;
+                arena.maxHp = maxHp;
+                return arena;
+            }
+        }
 
         readonly List<Enemy> _enemies = new List<Enemy>();
         readonly Queue<SymbolId> _tutorialQueue = new Queue<SymbolId>();
         readonly HashSet<SymbolId> _tutorialsShown = new HashSet<SymbolId>();
         UnistrokeRecognizer _recognizer;
-        StageData _stage;
+        StageContent _stage;
+        Boss _boss;
+        bool _bossDefeated;
+        int _summonIndex;
+        float _cycleStart;
         int _spawnIndex;
         float _stageTime;
         float _invulnerableUntil;
@@ -110,8 +137,13 @@ namespace MarkSlash.Gameplay
         {
             Time.timeScale = 1f;
             ClearEnemies();
+            RemoveBoss();
+            _bossDefeated = false;
+            _summonIndex = 0;
+            _cycleStart = 0f;
             StageNumber = stageNumber;
-            _stage = stageDatabase != null ? stageDatabase.Get(stageNumber) : null;
+            var data = stageDatabase != null ? stageDatabase.Get(stageNumber) : null;
+            _stage = data != null ? data.ToContent() : null;
             _spawnIndex = 0;
             _stageTime = 0f;
             _invulnerableUntil = 0f;
@@ -121,6 +153,7 @@ namespace MarkSlash.Gameplay
 
             hud.SetStage(stageNumber);
             hud.SetHp(Hp, maxHp);
+            hud.HideBoss();
             hud.ShowGameOver(false);
             hud.ShowClear(false, false);
             hud.ShowPause(false);
@@ -194,6 +227,7 @@ namespace MarkSlash.Gameplay
             float dt = Time.deltaTime * EnemyTimeScale;
             _stageTime += dt;
             SpawnDue();
+            UpdateBoss(dt);
             MoveEnemies(dt);
             ResolveHits();
             hero.SetBlinking(IsInvulnerable, Time.time);
@@ -216,25 +250,58 @@ namespace MarkSlash.Gameplay
 
         public Enemy Spawn(SpawnEntry entry)
         {
-            float distance = SpawnDistance();
-            float rad = entry.angle * Mathf.Deg2Rad;
-            var direction = new Vector3(Mathf.Sin(rad), Mathf.Cos(rad), 0f);
-            return SpawnAt(entry.symbol, hero.transform.position + direction * distance, entry.speed);
+            if (entry.SymbolCount == 0)
+                return null;
+            Arena.Direction(entry.angle, out float x, out float y);
+            var position = hero.transform.position + new Vector3(x, y, 0f) * Arena.SpawnDistance;
+            return SpawnAt(entry.symbols, position, entry.speed);
         }
 
-        public Enemy SpawnAt(SymbolId symbol, Vector3 position, float speed)
+        public Enemy SpawnAt(SymbolId symbol, Vector3 position, float speed) => SpawnAt(new[] { symbol }, position, speed);
+
+        public Enemy SpawnAt(IReadOnlyList<SymbolId> symbols, Vector3 position, float speed)
         {
             var enemy = Instantiate(enemyPrefab, position, Quaternion.identity, enemyRoot);
-            enemy.Init(symbol, speed, symbolArt);
+            enemy.Init(symbols, speed, symbolArt);
             _enemies.Add(enemy);
             return enemy;
         }
 
-        float SpawnDistance()
+        void UpdateBoss(float dt)
         {
-            float halfHeight = gameCamera.orthographicSize;
-            float halfWidth = halfHeight * gameCamera.aspect;
-            return Mathf.Sqrt(halfWidth * halfWidth + halfHeight * halfHeight) + spawnMargin;
+            if (_stage == null || !_stage.HasBoss || _bossDefeated)
+                return;
+            var data = _stage.Boss;
+            var arena = Arena;
+            var center = hero.transform.position;
+
+            if (_boss == null)
+            {
+                if (_stageTime < data.appearTime)
+                    return;
+                _boss = Instantiate(bossPrefab, enemyRoot);
+                _boss.Init(data, symbolArt, center, arena.BossSpawnDistance);
+                _cycleStart = data.appearTime;
+                _summonIndex = 0;
+                hud.SetBoss(_boss.Hp, _boss.MaxHp);
+            }
+
+            var summons = data.summons;
+            if (summons.Count > 0)
+            {
+                while (_cycleStart + summons[_summonIndex].time <= _stageTime)
+                {
+                    Spawn(summons[_summonIndex]);
+                    _summonIndex++;
+                    if (_summonIndex >= summons.Count)
+                    {
+                        _summonIndex = 0;
+                        _cycleStart += data.summonCycle;
+                    }
+                }
+            }
+
+            _boss.Step(center, dt, arena);
         }
 
         void MoveEnemies(float dt)
@@ -247,16 +314,24 @@ namespace MarkSlash.Gameplay
         void ResolveHits()
         {
             var center = hero.transform.position;
+            bool touched = false;
             for (int i = _enemies.Count - 1; i >= 0; i--)
             {
                 var e = _enemies[i];
                 if (Vector3.Distance(e.transform.position, center) > hero.Radius + e.Radius)
                     continue;
-
                 RemoveEnemyAt(i);
-                if (IsInvulnerable || Hp <= 0)
-                    continue;
+                touched = true;
+            }
 
+            if (_boss != null && _boss.Distance <= hero.Radius + _boss.Radius)
+            {
+                _boss.Retreat(center, Arena);
+                touched = true;
+            }
+
+            if (touched && !IsInvulnerable && Hp > 0)
+            {
                 Hp--;
                 _invulnerableUntil = Time.time + invulnerableDuration;
                 hud.SetHp(Hp, maxHp);
@@ -268,7 +343,11 @@ namespace MarkSlash.Gameplay
 
         bool IsStageFinished()
         {
-            return _stage != null && _spawnIndex >= _stage.Spawns.Count && _enemies.Count == 0;
+            if (_stage == null)
+                return false;
+            if (_stage.HasBoss)
+                return _bossDefeated;
+            return _spawnIndex >= _stage.Spawns.Count && _enemies.Count == 0;
         }
 
         void GameOver()
@@ -336,11 +415,47 @@ namespace MarkSlash.Gameplay
                 return;
             }
 
+            Strike(result.Symbol);
+        }
+
+        // One stroke clears the next symbol of every enemy whose next symbol it is, and of the boss.
+        void Strike(SymbolId symbol)
+        {
             for (int i = _enemies.Count - 1; i >= 0; i--)
             {
-                if (_enemies[i].Symbol == result.Symbol)
+                if (_enemies[i].Strike(symbol, out bool defeated) && defeated)
                     RemoveEnemyAt(i);
             }
+
+            if (_boss != null && _boss.Strike(symbol, hero.transform.position, Arena))
+            {
+                hud.SetBoss(_boss.Hp, _boss.MaxHp);
+                if (_boss.Hp == 0)
+                    DefeatBoss();
+            }
+        }
+
+        void DefeatBoss()
+        {
+            _bossDefeated = true;
+            RemoveBoss();
+            ClearEnemies();
+            hud.HideBoss();
+        }
+
+        // Ends the current stage as cleared. For development tools and tests.
+        internal void ForceClear()
+        {
+            if (State != GameState.Playing && State != GameState.Tutorial)
+                return;
+            if (_stage != null)
+                _spawnIndex = _stage.Spawns.Count;
+            if (_stage != null && _stage.HasBoss)
+                DefeatBoss();
+            ClearEnemies();
+            tutorialGuide.gameObject.SetActive(false);
+            hud.ShowTutorial(false);
+            Clear();
         }
 
         bool IsTap(IReadOnlyList<Vector2> points)
@@ -368,6 +483,13 @@ namespace MarkSlash.Gameplay
             _enemies.RemoveAt(index);
             if (e != null)
                 Destroy(e.gameObject);
+        }
+
+        void RemoveBoss()
+        {
+            if (_boss != null)
+                Destroy(_boss.gameObject);
+            _boss = null;
         }
 
         void ClearEnemies()

@@ -6,44 +6,118 @@ namespace MarkSlash.Stages
     [CreateAssetMenu(menuName = "MarkSlash/Stage Database", fileName = "StageDatabase")]
     public class StageDatabase : ScriptableObject
     {
+        const int GeneratedCacheSize = 3;
+
         [SerializeField] List<StageData> stages = new List<StageData>();
+        [Tooltip("Stages past the end of the list are generated from these settings, seeded by the stage number. Leave empty to end the game at the last stage.")]
+        [SerializeField] DifficultySettings endless;
+
+        readonly Dictionary<int, StageData> _generated = new Dictionary<int, StageData>();
+        readonly List<int> _generatedOrder = new List<int>();
 
         public int Count => stages.Count;
+        public DifficultySettings Endless => endless;
 
         // Stage numbers start at 1.
         public StageData Get(int stageNumber)
         {
-            int index = stageNumber - 1;
-            return index >= 0 && index < stages.Count ? stages[index] : null;
+            if (stageNumber < 1)
+                return null;
+            if (stageNumber <= stages.Count)
+                return stages[stageNumber - 1];
+            return endless != null ? Generated(stageNumber) : null;
         }
 
-        public bool Has(int stageNumber) => Get(stageNumber) != null;
+        public bool Has(int stageNumber)
+        {
+            if (stageNumber < 1)
+                return false;
+            return stageNumber <= stages.Count ? stages[stageNumber - 1] != null : endless != null;
+        }
+
+        public bool IsGenerated(int stageNumber) => stageNumber > stages.Count && endless != null;
 
         public void SetStages(IEnumerable<StageData> entries)
         {
             stages = new List<StageData>(entries);
+            ClearGenerated();
         }
 
-        // Symbols that appear in this stage for the first time, in order of first spawn.
+        public void SetEndless(DifficultySettings settings)
+        {
+            endless = settings;
+            ClearGenerated();
+        }
+
+        public void ClearGenerated()
+        {
+            foreach (var stage in _generated.Values)
+            {
+                if (stage != null)
+                    DestroyStage(stage);
+            }
+            _generated.Clear();
+            _generatedOrder.Clear();
+        }
+
+        StageData Generated(int stageNumber)
+        {
+            if (_generated.TryGetValue(stageNumber, out var cached) && cached != null)
+                return cached;
+
+            var stage = CreateInstance<StageData>();
+            stage.name = $"Stage{stageNumber}";
+            stage.hideFlags = HideFlags.DontSave;
+            stage.SetContent(StageGenerator.Generate(endless.Evaluate(stageNumber)));
+
+            _generated[stageNumber] = stage;
+            _generatedOrder.Add(stageNumber);
+            while (_generatedOrder.Count > GeneratedCacheSize)
+            {
+                int oldest = _generatedOrder[0];
+                _generatedOrder.RemoveAt(0);
+                if (_generated.TryGetValue(oldest, out var old))
+                {
+                    _generated.Remove(oldest);
+                    if (old != null)
+                        DestroyStage(old);
+                }
+            }
+            return stage;
+        }
+
+        static void DestroyStage(StageData stage)
+        {
+            if (Application.isPlaying)
+                Destroy(stage);
+            else
+                DestroyImmediate(stage);
+        }
+
+        // Symbols that appear in this stage for the first time, in the order the player meets them.
         public List<SymbolId> NewSymbolsIn(int stageNumber)
         {
-            var seen = new HashSet<SymbolId>();
-            for (int n = 1; n < stageNumber; n++)
-            {
-                var previous = Get(n);
-                if (previous != null)
-                    seen.UnionWith(previous.UsedSymbols());
-            }
-
             var result = new List<SymbolId>();
             var stage = Get(stageNumber);
             if (stage == null)
                 return result;
 
-            foreach (var s in stage.Spawns)
+            var seen = new HashSet<SymbolId>();
+            int listed = Mathf.Min(stageNumber - 1, stages.Count);
+            for (int n = 1; n <= listed; n++)
             {
-                if (seen.Add(s.symbol))
-                    result.Add(s.symbol);
+                var previous = stages[n - 1];
+                if (previous != null)
+                    seen.UnionWith(previous.UsedSymbols());
+            }
+            // Generated stages only use symbols the settings have unlocked by then.
+            if (stageNumber - 1 > stages.Count && endless != null)
+                seen.UnionWith(endless.Evaluate(stageNumber - 1).symbols);
+
+            foreach (var symbol in stage.ToContent().SymbolsInOrder())
+            {
+                if (seen.Add(symbol))
+                    result.Add(symbol);
             }
             return result;
         }

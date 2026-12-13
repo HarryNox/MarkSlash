@@ -8,6 +8,7 @@ namespace MarkSlash.UI
     {
         [SerializeField] Text stageLabel;
         [SerializeField] Text hpLabel;
+        [SerializeField] Text bossLabel;
         [SerializeField] GameObject tutorialPanel;
         [SerializeField] GameObject gameOverPanel;
         [SerializeField] GameObject clearPanel;
@@ -57,6 +58,22 @@ namespace MarkSlash.UI
             if (hpLabel != null)
                 hpLabel.text = $"HP {hp}/{max}";
         }
+
+        public void SetBoss(int hp, int max)
+        {
+            if (bossLabel == null)
+                return;
+            bossLabel.text = $"Boss {hp}/{max}";
+            bossLabel.gameObject.SetActive(true);
+        }
+
+        public void HideBoss()
+        {
+            if (bossLabel != null)
+                bossLabel.gameObject.SetActive(false);
+        }
+
+        public string BossText => bossLabel != null && bossLabel.gameObject.activeSelf ? bossLabel.text : null;
 
         public void ShowTutorial(bool visible) => SetActive(tutorialPanel, visible);
         public void ShowPause(bool visible) => SetActive(pausePanel, visible);

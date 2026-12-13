@@ -1,28 +1,54 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace MarkSlash.Gameplay
 {
     public class Enemy : MonoBehaviour
     {
-        [SerializeField] SymbolGraphic symbolGraphic;
+        [SerializeField] SymbolQueueView symbols;
         [SerializeField] float radius = 0.45f;
 
-        public SymbolId Symbol { get; private set; }
-        public float Radius => radius;
-
+        readonly List<SymbolId> _remaining = new List<SymbolId>();
+        SymbolArt _art;
         float _speed;
 
-        public void Init(SymbolId symbol, float speed, SymbolArt art)
+        // The symbol that has to be drawn next.
+        public SymbolId Symbol => _remaining[0];
+        public IReadOnlyList<SymbolId> Remaining => _remaining;
+        public float Radius => radius;
+        public float Speed => _speed;
+
+        public void Init(IReadOnlyList<SymbolId> sequence, float speed, SymbolArt art)
         {
-            Symbol = symbol;
+            _remaining.Clear();
+            _remaining.AddRange(sequence);
             _speed = speed;
-            if (symbolGraphic != null)
-                symbolGraphic.Show(symbol, art);
+            _art = art;
+            Refresh();
+        }
+
+        // Clears the next symbol if it matches; defeated is set once none are left.
+        public bool Strike(SymbolId symbol, out bool defeated)
+        {
+            defeated = false;
+            if (_remaining.Count == 0 || _remaining[0] != symbol)
+                return false;
+            _remaining.RemoveAt(0);
+            defeated = _remaining.Count == 0;
+            if (!defeated)
+                Refresh();
+            return true;
         }
 
         public void Step(Vector3 target, float deltaTime)
         {
             transform.position = Vector3.MoveTowards(transform.position, target, _speed * deltaTime);
+        }
+
+        void Refresh()
+        {
+            if (symbols != null)
+                symbols.Show(_remaining, _art);
         }
     }
 }

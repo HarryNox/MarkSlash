@@ -24,6 +24,9 @@ namespace MarkSlash.Editor
         const string StageDir = DataDir + "/Stages";
         const string ScenePath = Root + "/Scenes/Main.unity";
         const string EnemyPrefabPath = PrefabDir + "/Enemy.prefab";
+        const string BossPrefabPath = PrefabDir + "/Boss.prefab";
+        const string DifficultyPath = DataDir + "/Difficulty.asset";
+        const string DatabasePath = DataDir + "/StageDatabase.asset";
         const string SymbolArtPath = DataDir + "/SymbolArt.asset";
         const string CirclePath = ArtDir + "/Circle.png";
         const string UnlitMaterialPath = "Packages/com.unity.render-pipelines.universal/Runtime/Materials/Sprite-Unlit-Default.mat";
@@ -55,33 +58,31 @@ namespace MarkSlash.Editor
             AssetDatabase.SaveAssets();
         }
 
-        [MenuItem("Tools/MarkSlash/Create Sample Stages")]
-        public static void CreateSampleStages()
+        [MenuItem("Tools/MarkSlash/Generate Stages 1-100 (keeps hand-tuned)")]
+        public static void GenerateStages()
         {
-            EnsureFolder(StageDir);
+            var settings = LoadOrCreate<DifficultySettings>(DifficultyPath);
+            var stages = new List<StageData>();
+            var report = StageAssetGenerator.Generate(settings, StageDir, 1, DifficultyModel.FixedStageCount, stages);
 
-            var stages = new List<StageData>
-            {
-                WriteStage(1, SampleStages.Stage1()),
-                WriteStage(2, SampleStages.Stage2()),
-                WriteStage(3, SampleStages.Stage3()),
-            };
-
-            var database = LoadOrCreate<StageDatabase>(DataDir + "/StageDatabase.asset");
+            var database = LoadOrCreate<StageDatabase>(DatabasePath);
             database.SetStages(stages);
+            database.SetEndless(settings);
             EditorUtility.SetDirty(database);
             AssetDatabase.SaveAssets();
+            Debug.Log($"Stages 1-{DifficultyModel.FixedStageCount}: {report}");
         }
 
         [MenuItem("Tools/MarkSlash/Rebuild Main Scene (overwrites)")]
         public static void RebuildAll()
         {
             ApplyPlayerSettings();
-            CreateSampleStages();
+            GenerateStages();
             var circle = CreateCircleSprite();
             var unlit = AssetDatabase.LoadAssetAtPath<Material>(UnlitMaterialPath);
             LoadOrCreate<SymbolArt>(SymbolArtPath);
             CreateEnemyPrefab(circle, unlit);
+            CreateBossPrefab(circle, unlit);
             AssetDatabase.SaveAssets();
             BuildScene(circle, unlit);
         }
@@ -90,14 +91,6 @@ namespace MarkSlash.Editor
         {
             RebuildAll();
             EditorApplication.Exit(0);
-        }
-
-        static StageData WriteStage(int number, IEnumerable<SpawnEntry> spawns)
-        {
-            var stage = LoadOrCreate<StageData>($"{StageDir}/Stage{number:000}.asset");
-            stage.SetSpawns(spawns);
-            EditorUtility.SetDirty(stage);
-            return stage;
         }
 
         static Sprite CreateCircleSprite()
@@ -135,19 +128,62 @@ namespace MarkSlash.Editor
         {
             EnsureFolder(PrefabDir);
             var go = new GameObject("Enemy");
-            var body = go.AddComponent<SpriteRenderer>();
-            body.sprite = circle;
-            body.sharedMaterial = unlit;
-            body.sortingOrder = 10;
-            go.transform.localScale = Vector3.one * 0.9f;
-
-            var symbol = CreateSymbolGraphic(go.transform, unlit, 0.6f, 0.08f, Color.black, 11);
+            CreateBody(go.transform, circle, unlit, 0.9f, 10);
+            var queue = CreateSymbolQueue(go.transform, unlit, 0.54f, 0.08f, 0.3f, 0.05f, 11,
+                new Vector2(0f, -0.78f), 0.42f, 3);
             var enemy = go.AddComponent<Enemy>();
-            SetField(enemy, "symbolGraphic", symbol);
+            SetField(enemy, "symbols", queue);
             SetField(enemy, "radius", 0.45f);
 
             PrefabUtility.SaveAsPrefabAsset(go, EnemyPrefabPath);
             Object.DestroyImmediate(go);
+        }
+
+        static void CreateBossPrefab(Sprite circle, Material unlit)
+        {
+            EnsureFolder(PrefabDir);
+            var go = new GameObject("Boss");
+            CreateBody(go.transform, circle, unlit, 2.8f, 8);
+            var queue = CreateSymbolQueue(go.transform, unlit, 1.4f, 0.16f, 0.5f, 0.07f, 9,
+                new Vector2(0f, -1.85f), 0.7f, 5);
+            var boss = go.AddComponent<Boss>();
+            SetField(boss, "symbols", queue);
+            SetField(boss, "radius", 1.4f);
+
+            PrefabUtility.SaveAsPrefabAsset(go, BossPrefabPath);
+            Object.DestroyImmediate(go);
+        }
+
+        static SpriteRenderer CreateBody(Transform parent, Sprite circle, Material unlit, float diameter, int order)
+        {
+            var go = new GameObject("Body");
+            go.transform.SetParent(parent, false);
+            go.transform.localScale = Vector3.one * diameter;
+            var body = go.AddComponent<SpriteRenderer>();
+            body.sprite = circle;
+            body.sharedMaterial = unlit;
+            body.sortingOrder = order;
+            return body;
+        }
+
+        static SymbolQueueView CreateSymbolQueue(Transform parent, Material unlit, float nextSize, float nextWidth,
+            float upcomingSize, float upcomingWidth, int order, Vector2 upcomingCenter, float spacing, int maxUpcoming)
+        {
+            var go = new GameObject("Symbols");
+            go.transform.SetParent(parent, false);
+            var next = CreateSymbolGraphic(go.transform, unlit, nextSize, nextWidth, Color.black, order);
+            next.name = "Next";
+            var upcoming = CreateSymbolGraphic(go.transform, unlit, upcomingSize, upcomingWidth, Color.white, order);
+            upcoming.name = "Upcoming";
+            upcoming.gameObject.SetActive(false);
+
+            var queue = go.AddComponent<SymbolQueueView>();
+            SetField(queue, "next", next);
+            SetField(queue, "upcomingTemplate", upcoming);
+            SetField(queue, "upcomingCenter", upcomingCenter);
+            SetField(queue, "upcomingSpacing", spacing);
+            SetField(queue, "maxUpcoming", maxUpcoming);
+            return queue;
         }
 
         static SymbolGraphic CreateSymbolGraphic(Transform parent, Material unlit, float size, float width, Color color, int order)
@@ -193,10 +229,11 @@ namespace MarkSlash.Editor
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
             var enemyPrefab = AssetDatabase.LoadAssetAtPath<Enemy>(EnemyPrefabPath);
+            var bossPrefab = AssetDatabase.LoadAssetAtPath<Boss>(BossPrefabPath);
             var art = AssetDatabase.LoadAssetAtPath<SymbolArt>(SymbolArtPath);
             circle = AssetDatabase.LoadAssetAtPath<Sprite>(CirclePath);
             unlit = AssetDatabase.LoadAssetAtPath<Material>(UnlitMaterialPath);
-            if (enemyPrefab == null || art == null || circle == null)
+            if (enemyPrefab == null || bossPrefab == null || art == null || circle == null)
                 throw new System.InvalidOperationException("Generated assets are missing");
 
             var letterbox = new GameObject("Letterbox Camera").AddComponent<Camera>();
@@ -257,11 +294,12 @@ namespace MarkSlash.Editor
 
             var controllerGo = new GameObject("Game");
             var controller = controllerGo.AddComponent<GameController>();
-            SetField(controller, "stageDatabase", AssetDatabase.LoadAssetAtPath<StageDatabase>(DataDir + "/StageDatabase.asset"));
+            SetField(controller, "stageDatabase", AssetDatabase.LoadAssetAtPath<StageDatabase>(DatabasePath));
             SetField(controller, "symbolArt", art);
             SetField(controller, "gameCamera", camera);
             SetField(controller, "hero", hero);
             SetField(controller, "enemyPrefab", enemyPrefab);
+            SetField(controller, "bossPrefab", bossPrefab);
             SetField(controller, "enemyRoot", enemyRoot);
             SetField(controller, "strokeInput", strokeInput);
             SetField(controller, "missMarker", missMarker);
@@ -311,6 +349,10 @@ namespace MarkSlash.Editor
             var hpLabel = CreateText(area, resources, "HP Label", "HP 3/3", 36, TextAnchor.UpperRight,
                 new Vector2(1f, 1f), new Vector2(-130f, -24f), new Vector2(260f, 60f));
 
+            var bossLabel = CreateText(area, resources, "Boss Label", "Boss", 36, TextAnchor.UpperCenter,
+                new Vector2(0.5f, 1f), new Vector2(0f, -90f), new Vector2(320f, 60f));
+            bossLabel.gameObject.SetActive(false);
+
             var pauseButton = CreateButton(area, resources, "Pause Button", "II", new Vector2(1f, 1f), new Vector2(-20f, -20f), new Vector2(90f, 70f));
 
             var tutorial = new GameObject("Tutorial", typeof(RectTransform));
@@ -338,6 +380,7 @@ namespace MarkSlash.Editor
             var hud = canvasGo.AddComponent<GameHud>();
             SetField(hud, "stageLabel", stageLabel);
             SetField(hud, "hpLabel", hpLabel);
+            SetField(hud, "bossLabel", bossLabel);
             SetField(hud, "tutorialPanel", tutorial);
             SetField(hud, "gameOverPanel", gameOver);
             SetField(hud, "clearPanel", clear);
@@ -427,6 +470,9 @@ namespace MarkSlash.Editor
                     break;
                 case int i:
                     prop.intValue = i;
+                    break;
+                case Vector2 v:
+                    prop.vector2Value = v;
                     break;
                 case Renderer[] renderers:
                     prop.arraySize = renderers.Length;

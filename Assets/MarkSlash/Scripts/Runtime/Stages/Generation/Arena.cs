@@ -1,0 +1,77 @@
+using System;
+
+namespace MarkSlash.Stages
+{
+    // Play area geometry and hit rules, shared by the game and the stage simulator.
+    // Angles are degrees clockwise from straight up.
+    [Serializable]
+    public struct Arena
+    {
+        public float halfWidth;
+        public float halfHeight;
+        public float spawnMargin;
+        public float heroRadius;
+        public float enemyRadius;
+        public float bossRadius;
+        public float bossEdgeGap;
+        public float bossEntrySpeed;
+        public float invulnerableDuration;
+        public int maxHp;
+
+        // The 9:16 view the game is designed for. Taller screens only see more, so this is the hardest case.
+        public static Arena Reference => new Arena
+        {
+            halfWidth = 4.5f,
+            halfHeight = 8f,
+            spawnMargin = 1f,
+            heroRadius = 0.5f,
+            enemyRadius = 0.45f,
+            bossRadius = 1.4f,
+            bossEdgeGap = 2.0f,
+            bossEntrySpeed = 2.5f,
+            invulnerableDuration = 1.5f,
+            maxHp = 3,
+        };
+
+        public float SpawnDistance => MathF.Sqrt(halfWidth * halfWidth + halfHeight * halfHeight) + spawnMargin;
+        public float BossSpawnDistance => SpawnDistance + bossRadius;
+        public float EnemyContactDistance => heroRadius + enemyRadius;
+        public float BossContactDistance => heroRadius + bossRadius;
+
+        public static void Direction(float angleDeg, out float x, out float y)
+        {
+            float rad = angleDeg * (MathF.PI / 180f);
+            x = MathF.Sin(rad);
+            y = MathF.Cos(rad);
+        }
+
+        // Distance from the hero to the edge of the view along the angle.
+        public float EdgeDistance(float angleDeg)
+        {
+            Direction(angleDeg, out float x, out float y);
+            float ax = MathF.Abs(x), ay = MathF.Abs(y);
+            float dx = ax > 1e-5f ? halfWidth / ax : float.MaxValue;
+            float dy = ay > 1e-5f ? halfHeight / ay : float.MaxValue;
+            return MathF.Min(dx, dy);
+        }
+
+        // Farthest the boss can be pushed back: fully on screen and clear of the HUD along the top.
+        public float BossHoldDistance(float angleDeg)
+        {
+            return MathF.Max(BossContactDistance + 1f, EdgeDistance(angleDeg) - bossRadius - bossEdgeGap);
+        }
+
+        // The boss walks in quickly until it reaches its hold distance, then slowly closes in.
+        public float BossSpeed(float angleDeg, float distance, float approachSpeed)
+        {
+            return distance > BossHoldDistance(angleDeg) ? MathF.Max(approachSpeed, bossEntrySpeed) : approachSpeed;
+        }
+
+        // True once any part of a body at this distance is on screen.
+        public bool IsVisible(float angleDeg, float distance, float radius)
+        {
+            Direction(angleDeg, out float x, out float y);
+            return MathF.Abs(x * distance) <= halfWidth + radius && MathF.Abs(y * distance) <= halfHeight + radius;
+        }
+    }
+}
