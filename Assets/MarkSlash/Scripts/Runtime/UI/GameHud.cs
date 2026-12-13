@@ -39,8 +39,15 @@ namespace MarkSlash.UI
         public event Action ResumeClicked;
         public event Action StagesClicked;
 
+        Button[] _clearButtons;
+        Vector2[] _clearSlots;
+        RectTransform _clearCard;
+        Vector2 _clearCardPosition;
+        Vector2 _clearCardSize;
+
         void Awake()
         {
+            CaptureClearSlots();
             Bind(pauseButton, () => PauseClicked?.Invoke());
             Bind(retryButton, () => RetryClicked?.Invoke());
             Bind(clearRetryButton, () => RetryClicked?.Invoke());
@@ -51,6 +58,51 @@ namespace MarkSlash.UI
             Bind(clearStagesButton, () => StagesClicked?.Invoke());
             Bind(pauseStagesButton, () => StagesClicked?.Invoke());
         }
+
+        // The clear panel's buttons keep their order and fill the slots from the top, so a hidden
+        // Next button leaves no gap.
+        void CaptureClearSlots()
+        {
+            var buttons = new System.Collections.Generic.List<Button>();
+            foreach (var b in new[] { nextButton, clearRetryButton, clearStagesButton })
+            {
+                if (b != null)
+                    buttons.Add(b);
+            }
+            _clearButtons = buttons.ToArray();
+            _clearSlots = new Vector2[_clearButtons.Length];
+            for (int i = 0; i < _clearButtons.Length; i++)
+                _clearSlots[i] = ((RectTransform)_clearButtons[i].transform).anchoredPosition;
+            _clearCard = clearPanel != null ? clearPanel.transform.Find("Card") as RectTransform : null;
+            if (_clearCard != null)
+            {
+                _clearCardPosition = _clearCard.anchoredPosition;
+                _clearCardSize = _clearCard.sizeDelta;
+            }
+        }
+
+        void LayoutClearButtons()
+        {
+            if (_clearButtons == null)
+                return;
+            int slot = 0;
+            foreach (var b in _clearButtons)
+            {
+                if (!b.gameObject.activeSelf)
+                    continue;
+                ((RectTransform)b.transform).anchoredPosition = _clearSlots[slot++];
+            }
+            if (_clearCard == null || slot == 0)
+                return;
+            // The card's bottom edge follows the last visible button; its top stays.
+            float raise = _clearSlots[slot - 1].y - _clearSlots[_clearSlots.Length - 1].y;
+            _clearCard.sizeDelta = new Vector2(_clearCardSize.x, _clearCardSize.y - raise);
+            _clearCard.anchoredPosition = new Vector2(_clearCardPosition.x, _clearCardPosition.y + raise * 0.5f);
+        }
+
+        public Button NextButton => nextButton;
+        public Button ClearRetryButton => clearRetryButton;
+        public Button ClearStagesButton => clearStagesButton;
 
         static void Bind(Button button, Action action)
         {
@@ -117,6 +169,7 @@ namespace MarkSlash.UI
             SetActive(clearPanel, true);
             if (nextButton != null)
                 nextButton.gameObject.SetActive(hasNext);
+            LayoutClearButtons();
             if (clearStars != null)
                 clearStars.Show(record.Stars, theme);
             if (clearScoreLabel != null)
