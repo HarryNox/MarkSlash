@@ -49,7 +49,7 @@ namespace MarkSlash.UI
 
         void Apply(float t)
         {
-            float slam = t < 0.12f ? Mathf.Lerp(1.9f, 0.95f, t / 0.12f) : Mathf.Lerp(0.95f, 1.03f, Mathf.Clamp01((t - 0.12f) / hold));
+            float slam = t < 0.12f ? Mathf.Lerp(1.45f, 0.95f, t / 0.12f) : Mathf.Lerp(0.95f, 1.03f, Mathf.Clamp01((t - 0.12f) / hold));
             label.rectTransform.localScale = new Vector3(slam, slam, 1f);
             float a = t < hold ? 1f : 1f - (t - hold) / fade;
             var c = Color.Lerp(Color.white, _color, Mathf.Clamp01(t / 0.15f));

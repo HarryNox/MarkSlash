@@ -283,7 +283,7 @@ namespace MarkSlash.Effects
         IEnumerator BossFall(Vector3 at)
         {
             HitStop(0.9f, 0.18f);
-            Flash(Color.white, 0.45f);
+            Flash(Color.white, 0.6f);
             Shake(1f);
             if (callout != null)
                 callout.Show("BOSS DOWN", NeonPalette.Gold);
@@ -511,8 +511,8 @@ namespace MarkSlash.Effects
         {
             float dt = Mathf.Min(EffectClock.Delta, 0.1f);
             UpdateShake(dt);
-            UpdateFlash(flash, ref _flashAlpha, _flashColor, dt * 3.2f);
-            UpdateFlash(edge, ref _edgeAlpha, _edgeColor, dt * 2.2f);
+            UpdateFlash(flash, ref _flashAlpha, _flashColor, dt * 3.2f, true);
+            UpdateFlash(edge, ref _edgeAlpha, _edgeColor, dt * 2.2f, false);
 
             if (_cutAge != null)
             {
@@ -569,7 +569,10 @@ namespace MarkSlash.Effects
             shakeCamera.transform.localPosition = _cameraBase + ShakeOffset;
         }
 
-        static void UpdateFlash(Image image, ref float alpha, Color color, float fade)
+        // The whole-screen flash is blended in linear color, where a small amount already reads as
+        // a strong grey over the dark field; squaring it keeps the values above close to how bright
+        // the flash looks.
+        static void UpdateFlash(Image image, ref float alpha, Color color, float fade, bool perceptual)
         {
             if (image == null)
                 return;
@@ -579,7 +582,7 @@ namespace MarkSlash.Effects
                 image.enabled = on;
             if (on)
             {
-                color.a = alpha;
+                color.a = perceptual ? alpha * alpha : alpha;
                 image.color = color;
             }
         }
