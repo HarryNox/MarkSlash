@@ -22,9 +22,49 @@
   - 基準より縦長の画面（最近のスマホ）では横幅を合わせ、上下に表示範囲を広げる。
 - UI はゲーム部分のカメラに合わせたキャンバス（Screen Space - Camera）に置き、基準解像度 720x1280 で拡大縮小する。
 - ノッチなどを避けるため、UI は Safe Area の内側に配置する。
-- 見た目は仮のもの（白い丸、記号の線、標準 UI）。スプライトは後から差し替えられるように参照で持つ。
-  - 主人公・敵の本体：SpriteRenderer（`Art/Placeholder/Circle.png`）
-  - 記号：`SymbolArt` にスプライトを登録すればそれを使い、無ければ記号の形を線で描く
+- 見た目は仮のもの（白い丸、記号の線、Unity 標準 UI の既定の見た目）。背景色・独自の配色・タイトル文字は入れない。
+- 素材は `Data/Theme.asset`（`Theme`）の 1 か所で差し替える。空の欄は仮の見た目のまま。手順は [ASSETS.md](ASSETS.md)。
+  - 主人公・敵・ボスの本体：SpriteRenderer（仮は `Art/Placeholder/Circle.png`）
+  - 記号：`Theme` の `Symbol Art`（`SymbolArt`）にスプライトを登録すればそれを使い、無ければ記号の形を線で描く
+  - 背景：`Theme` に入れたときだけ表示し、画面を覆うように拡大する
+  - UI：ボタン、パネル、星、スライダー、ロゴ（ロゴは空のスロットだけ置き、未設定なら何も出さない）
+
+### シーンと画面の流れ
+
+```
+Title（メインメニュー） ─ Play ─────────→ Main（ゲーム）
+   ├─ Stage Select ─ ステージを選ぶ ─→ Main
+   └─ Settings                          │
+Main のクリア / ゲームオーバー / 一時停止の「Stage Select」→ Title のステージ選択
+```
+
+- 起動時は `Title` シーン。`Main` を直接開いたとき（エディタ・テスト）は `Game` の `Start Stage`（既定 1）から始まる。
+- 戻る操作（PC の Esc、Android の戻るボタン。Android の戻るは Esc として届く）：
+
+| 画面 | 戻るの動き |
+| --- | --- |
+| メインメニュー | 何もしない（連打でアプリが終わらないように。終了は Quit ボタン） |
+| ステージ選択・設定 | メインメニューへ |
+| プレイ中・手本 | 一時停止 |
+| 一時停止中 | 再開 |
+| クリア・ゲームオーバー | ステージ選択へ |
+
+- 画面の切り替え中に届いた戻るは無視する（連打で二重に移動しない）。
+
+### タイトル画面
+
+- ロゴ用の空のスロット（`Logo`）と、ボタン「Play」「Stage Select」「Settings」「Quit」。iOS では Quit を出さない。
+- Play は、まだクリアしていない最初のステージ（クリア済みの最大 + 1）から始める。
+
+### ステージ選択
+
+- 1 ページ 20 面（4 列 × 5 行）。クリア済みの最大 + 1 面まで選べる。それより先は押せない（標準 UI の無効表示）。
+- 選べる面には獲得した最高の星（3 つの丸。取っていない星は薄く表示、`Theme` に星の絵を入れればそれを使う）を出す。
+- 101 面以降も同じ。ページは「<<」（最初）「<」「>」「>>」（到達した所）で送り、到達したページより先へは進めない。開いたときは到達した面のあるページを出す。
+
+### 設定
+
+- Music（BGM）と Sound（効果音）の音量をスライダーで 0〜100% に設定する。動かした時点で音に反映し、設定画面を閉じるときに保存する（アプリが裏へ回ったときも保存）。既定は Music 80%、Sound 100%。
 
 ## ルール
 
@@ -128,7 +168,7 @@
 | Triangle | △ | 三角形（始点・向きは自由） |
 
 - ある記号がステージに初めて登場するとき（それ以前のステージで一度も出ていないとき）は、プレイ開始前に手本を表示する。手本と同じ記号を書くと次へ進む。
-- 一度見た手本は、同じプレイ中は再表示しない（保存はフェーズ 2 以降）。
+- 一度見た手本（手本どおりに書けたもの）は保存し、以後は再表示しない。
 
 ### 記号の認識
 
@@ -144,26 +184,93 @@ $1 Unistroke Recognizer をもとにした方式。
 ### 一時停止
 
 - PC は Esc キー、Android は戻るボタン（Esc として届く）、全機種で画面右上の「II」ボタン。
-- 一時停止中は「Resume」「Quit」を表示する。iOS では Quit を出さない。
+- 一時停止中は「Resume」「Retry」「Stage Select」を表示する。アプリの終了はタイトル画面の Quit で行う。
+
+### スコアとコンボ
+
+- 「ヒット」＝ 敵を倒すこと、またはボスの記号を 1 つ消すこと。
+- コンボ：一筆で複数のヒットがあれば、その数だけ加算する。前のヒットから 2.5 秒以内のヒットも続けて加算する。2.5 秒あくと次のヒットは 1 から数え直す。被弾すると 0 に戻る。判定に失敗した線ではリセットしない。
+- 画面上部に「N Combo」を表示する（2 以上のとき。2.5 秒たつと消える）。左上に「Score」を表示する。
+- 点数（`Game` の `Score Rules` で調整できる）：
+
+| 内容 | 点 |
+| --- | --- |
+| 敵を倒す | 100 × 倍率 |
+| ボスの記号を消す | 50 × 倍率 |
+| 複数記号の敵の記号を消す（まだ倒れない） | 10 |
+| ボスを倒す | 1000 |
+| クリア時の残り HP | 1 につき 500 |
+
+- 倍率 ＝ 1 + 0.1 ×（コンボ − 1）、上限 3 倍。ヒットごとに、そのヒットまでのコンボ数で計算する（例：一筆で 3 体なら 100 + 110 + 120）。
+
+### 星 3 評価
+
+- クリア時の残り HP で決める。HP 3 で星 3、2 で星 2、1 で星 1。
+- クリア画面に星、スコア、最高スコア（更新したときは「New Best!」）、最大コンボを出す。
+- 最高の星と最高スコアは別々に記録し、どちらも下がらない（星 3 の後に星 1 でクリアしても星 3 のまま）。
+
+### 保存
+
+- `Application.persistentDataPath/progress.json`（JSON）。中身：版番号、ステージごとの記録（ステージ番号・最高の星・最高スコア、記録がある面＝クリア済み）、見た手本、到達した最大ステージ、音量。
+- 書き込みは一時ファイル（`progress.json.tmp`）に書いてから置き換える（`File.Replace`）。置き換え前の版は `progress.json.bak` に残す。書き込み中にアプリが落ちても、前の版か新しい版のどちらかが残る。
+- 保存する時：クリアしたとき、手本を書けたとき、それまでより先のステージを始めたとき、設定を閉じたとき。
+- 読み込み：ファイルが壊れている（空、途中で切れている、JSON でない、型が違う）、または版番号が今の版と違うときは、`.bak` を試し、それも駄目なら既定値（初回起動と同じ）で始める。落ちない。値は読み込み時に補正する（範囲外の星・負のスコア・重複したステージ・知らない記号名・範囲外の音量）。
+- 今の版は 1。中身の形を変えるときは `SaveData.CurrentVersion` を上げ、古い版を読む処理を `SaveFile.Parse` に足す。
+
+### 効果音・BGM と演出
+
+- `Data/Sounds.asset`（`SoundSet`）に AudioClip を入れると鳴る。空の欄は鳴らさない。音量は欄ごとに 0〜1 と、設定画面の音量を掛けたもの。
+
+| 効果音 | 鳴る時 |
+| --- | --- |
+| Stroke Start | 線を書き始めた（プレイ中・手本） |
+| Recognize Success / Recognize Fail | 線を離して、記号と判定された / されなかった（タップ扱いの短い線では鳴らさない） |
+| Enemy Defeat | 一筆で 1 体以上倒した（1 回だけ鳴らす） |
+| Combo | その一筆でコンボが 2 以上になった |
+| Damage | 被弾した（無敵中は鳴らさない） |
+| Boss Defeat | ボスを倒した |
+| Stage Clear / Game Over | クリア / ゲームオーバー（BGM は止める） |
+| Button | ボタンを押した（全画面のボタン） |
+
+| BGM | 流れる時 |
+| --- | --- |
+| Title | タイトル画面 |
+| Stage | ステージ開始 |
+| Boss | ボスが現れた |
+
+- `Data/Effects.asset`（`EffectSet`）にプレハブを入れると、その位置に出して、欄の `Lifetime` 秒後に消す。空の欄は何も出さない。
+
+| 演出 | 出る時・場所 |
+| --- | --- |
+| Enemy Defeat | 敵を倒した。敵の位置 |
+| Symbol Clear | 複数記号の敵の記号を 1 つ消した（まだ倒れない）。敵の位置 |
+| Boss Hit / Boss Defeat | ボスの記号を消した / ボスを倒した。ボスの位置 |
+| Damage | 被弾した。主人公の位置 |
+| Stage Clear | クリアした。主人公の位置 |
 
 ## データ構成
 
 | 種類 | 場所 |
 | --- | --- |
-| メインシーン | `Assets/MarkSlash/Scenes/Main.unity` |
+| タイトルシーン（メニュー・ステージ選択・設定） | `Assets/MarkSlash/Scenes/Title.unity` |
+| ゲームシーン | `Assets/MarkSlash/Scenes/Main.unity` |
+| 素材の差し替え（テーマ） | `Assets/MarkSlash/Data/Theme.asset` |
+| 効果音・BGM | `Assets/MarkSlash/Data/Sounds.asset` |
+| 演出のプレハブ | `Assets/MarkSlash/Data/Effects.asset` |
+| 保存データ | `Application.persistentDataPath/progress.json` |
 | ステージ（1〜100） | `Assets/MarkSlash/Data/Stages/StageNNN.asset` |
 | ステージ一覧 | `Assets/MarkSlash/Data/StageDatabase.asset` |
 | 難易度の曲線・記号の導入順・101 面以降の上限 | `Assets/MarkSlash/Data/Difficulty.asset` |
 | 敵・ボス | `Assets/MarkSlash/Prefabs/Enemy.prefab`、`Boss.prefab`（体のスプライトは `Body` の SpriteRenderer） |
 | ステージの生成・模擬プレイ | `Scripts/Runtime/Stages/Generation/` |
-| 記号のスプライト | `Assets/MarkSlash/Data/SymbolArt.asset` |
+| 記号のスプライト | `Assets/MarkSlash/Data/SymbolArt.asset`（`Theme` から参照） |
 | 記号の形（認識・仮表示） | `Scripts/Runtime/Recognition/SymbolShapes.cs` |
 
 `Tools > MarkSlash` メニュー：
 
 - **Apply Player Settings**：縦固定、PC のウィンドウ設定、アプリ ID などを設定し直す。
 - **Generate Stages 1-100 (keeps hand-tuned)**：難易度の設定から 1〜100 面を書き出す。手で調整したステージは残す。
-- **Rebuild Main Scene (overwrites)**：ステージの生成に加えて、シーン、プレハブ、仮素材を作り直す（シーンとプレハブを手で変えた部分は消える）。
+- **Rebuild Scenes (overwrites)**：ステージの生成に加えて、Title・Main シーン、プレハブ、仮素材を作り直し、Build Settings を Title → Main にする（シーンとプレハブを手で変えた部分は消える）。`Theme`・`Sounds`・`Effects` は無ければ作り、入れた素材は残す。
 
 ## Player Settings
 
