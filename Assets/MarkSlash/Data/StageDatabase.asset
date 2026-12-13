@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c77bd5bf8fda14a55af84bff47dca217, type: 3}
+  m_Name: StageDatabase
+  m_EditorClassIdentifier: MarkSlash.Runtime::MarkSlash.Stages.StageDatabase
+  stages:
+  - {fileID: 11400000, guid: 31b61e19beacf400f8d5a228e287a00d, type: 2}
+  - {fileID: 11400000, guid: bf622362e3a034561b73973429313332, type: 2}
+  - {fileID: 11400000, guid: 5c2a6ad59300047c19d35e554bf2a0d6, type: 2}

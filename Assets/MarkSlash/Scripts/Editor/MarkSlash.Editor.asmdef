@@ -1,0 +1,20 @@
+{
+    "name": "MarkSlash.Editor",
+    "rootNamespace": "MarkSlash.Editor",
+    "references": [
+        "MarkSlash.Runtime",
+        "Unity.InputSystem",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

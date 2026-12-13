@@ -1,0 +1,55 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: de48c2df13cc643a89a0183a28214bb8, type: 3}
+  m_Name: Stage001
+  m_EditorClassIdentifier: MarkSlash.Runtime::MarkSlash.Stages.StageData
+  spawns:
+  - time: 1
+    symbol: 0
+    angle: 0
+    speed: 1.2
+  - time: 2.8
+    symbol: 1
+    angle: 135
+    speed: 1.2
+  - time: 4.6
+    symbol: 0
+    angle: 270
+    speed: 1.2
+  - time: 6.3999996
+    symbol: 1
+    angle: 45
+    speed: 1.2
+  - time: 8.2
+    symbol: 0
+    angle: 180
+    speed: 1.2
+  - time: 10
+    symbol: 1
+    angle: 315
+    speed: 1.2
+  - time: 11.799999
+    symbol: 0
+    angle: 90
+    speed: 1.2
+  - time: 13.599999
+    symbol: 1
+    angle: 225
+    speed: 1.2
+  - time: 15.4
+    symbol: 0
+    angle: 0
+    speed: 1.2
+  - time: 17.199999
+    symbol: 1
+    angle: 135
+    speed: 1.2
