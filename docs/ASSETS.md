@@ -57,7 +57,38 @@
 2. `Data/Effects.asset` の欄の `Prefab` に入れ、`Lifetime`（何秒後に消すか）を設定する。
 3. 演出は `Main` シーンの `Effects` オブジェクトの子として出し、ステージをやり直すと全て消える。
 
+## アイコンとスプラッシュ
+
+アイコンと起動時のスプラッシュは `Project Settings > Player` で設定する（`Theme` ではない）。今はどちらも空（Unity の既定のアイコンと、Unity ロゴのスプラッシュ）。
+
+### 置き場所
+
+`Assets/MarkSlash/Art/Icons/` に置く（無ければ作る）。どれも PNG、透明部分は機種によって黒や白で埋まるので、四角いアイコンは背景まで塗ったものにする。
+
+| ファイル（例） | 大きさ | 使い道 |
+| --- | --- | --- |
+| `Icon.png` | 1024 × 1024 | 全機種の共通アイコン。iOS の App Store 用（1024）にもなるので、透明部分と角丸は入れない（角は OS が丸める） |
+| `IconForeground.png` | 432 × 432 | Android のアダプティブアイコンの前景。大事な絵は中央の直径 264 の円の中に収める（外側は機種によって切れる） |
+| `IconBackground.png` | 432 × 432 | Android のアダプティブアイコンの背景（不透明） |
+| `Splash.png` | 横長なら 1200 × 600 程度 | スプラッシュのロゴ（背景は透明でよい） |
+
+画像の Inspector では **Texture Type** を `Default`（アイコン）または `Sprite (2D and UI)`（スプラッシュのロゴ）にし、**Compression** を `None` にして Apply する。
+
+### アイコン
+
+1. `Project Settings > Player` を開き、上の **Default Icon** に `Icon.png` を入れる。iOS・macOS・Windows はこれから全ての大きさが作られる。
+2. Android のタブ（ロボットの印）> **Icon** の **Adaptive** を開き、各大きさの欄の **Background** に `IconBackground.png`、**Foreground** に `IconForeground.png` を入れる（いちばん上の欄だけ入れれば、空の欄には縮小したものが使われる）。**Round** と **Legacy** は `Icon.png` でよい。
+3. iOS のタブ > **Icon** の **App Store**（1024）に `Icon.png` が入っているか確かめる（Default Icon から入らないときは手で入れる）。
+
+### スプラッシュ
+
+1. `Project Settings > Player > Splash Image`。
+2. **Show Unity Logo** を OFF にすると Unity のロゴを出さない（Unity 6 では Personal でも OFF にできる）。スプラッシュ自体を出さないなら **Show Splash Screen** を OFF。
+3. 自分のロゴを出すときは **Logos** の `+` で `Splash.png` を足し、**Background Color**（または **Background Image**）を決める。
+
+設定を変えたら `ProjectSettings/ProjectSettings.asset` が変わるので、画像と一緒にコミットする。`Tools > MarkSlash > Apply Player Settings` とビルド用スクリプトはアイコンとスプラッシュを触らないので、入れたものは消えない。
+
 ## 確かめ方
 
 - エディタで `Title` シーンを開いて再生する。
-- 保存データを消して初回起動に戻すには、`Application.persistentDataPath`（macOS のエディタでは `~/Library/Application Support/DefaultCompany/MarkSlash/` など。`Debug.Log(Application.persistentDataPath)` で確認できる）の `progress.json` と `progress.json.bak` を消す。
+- 保存データを消して初回起動に戻すには、`Application.persistentDataPath`（macOS のエディタでは `~/Library/Application Support/HarryNox/MarkSlash/` など。機種ごとの場所は [BUILD.md の「保存先」](BUILD.md#保存先applicationpersistentdatapath)。`Debug.Log(Application.persistentDataPath)` で確認できる）の `progress.json` と `progress.json.bak` を消す。

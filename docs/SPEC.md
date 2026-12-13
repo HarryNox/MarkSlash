@@ -64,6 +64,7 @@ Main のクリア / ゲームオーバー / 一時停止の「Stage Select」→
 
 ### 設定
 
+- 見出しを 5 回タップすると、隠し設定「Recognition Log」（認識の記録の ON / OFF）が出る（後述の「認識の記録」）。
 - Music（BGM）と Sound（効果音）の音量をスライダーで 0〜100% に設定する。動かした時点で音に反映し、設定画面を閉じるときに保存する（アプリが裏へ回ったときも保存）。既定は Music 80%、Sound 100%。
 
 ## ルール
@@ -181,6 +182,13 @@ $1 Unistroke Recognizer をもとにした方式。
 5. テンプレートは逆向きも登録する（書き順のずれ）。閉じた形（○ △）は始点を 16 通りずらしたものも登録する。
 6. スコア（1 − 距離 / 0.707）が 0.8 未満、または 2 番目に近い別の記号とのスコア差が 0.03 未満なら「不一致」。
 
+#### 認識の記録
+
+- 実機でしきい値を見直すため、書いた線・認識の結果・スコア・次点との差を端末内のファイル（`persistentDataPath/RecognitionLog/recognition.jsonl`、JSON Lines）に記録できる。
+- 既定は OFF。設定画面の見出し「Settings」を続けて 5 回タップすると「Recognition Log」のチェックが出る。ON / OFF は保存データ（`recognitionLog`）に残る。OFF の間は何も書かない。
+- 1 ファイル 1 MB まで、最大 3 ファイル（古いものから消える）。
+- 形式・取り出し方・しきい値の見直し方は [BUILD.md の「認識の記録」](BUILD.md#認識の記録)。
+
 ### 一時停止
 
 - PC は Esc キー、Android は戻るボタン（Esc として届く）、全機種で画面右上の「II」ボタン。
@@ -206,13 +214,13 @@ $1 Unistroke Recognizer をもとにした方式。
 ### 星 3 評価
 
 - クリア時の残り HP で決める。HP 3 で星 3、2 で星 2、1 で星 1。
-- クリア画面に星、スコア、最高スコア（更新したときは「New Best!」）、最大コンボを出す。
+- クリア画面に星、スコア、最高スコア（更新したときは「New Best!」）、最大コンボを出す。ボタンは上から Next / Retry / Stage Select。次のステージが無いときは Next を出さず、Retry と Stage Select を上に詰める（板もその分短くなる）。
 - 一時停止・クリア・ゲームオーバーの画面は、ゲーム画面全体を黒で暗くし、文字とボタンを不透明な白い板の上に出す。主人公や敵が文字に重なって見えることはない。
 - 最高の星と最高スコアは別々に記録し、どちらも下がらない（星 3 の後に星 1 でクリアしても星 3 のまま）。
 
 ### 保存
 
-- `Application.persistentDataPath/progress.json`（JSON）。中身：版番号、ステージごとの記録（ステージ番号・最高の星・最高スコア、記録がある面＝クリア済み）、見た手本、到達した最大ステージ、音量。
+- `Application.persistentDataPath/progress.json`（JSON）。中身：版番号、ステージごとの記録（ステージ番号・最高の星・最高スコア、記録がある面＝クリア済み）、見た手本、到達した最大ステージ、音量、認識の記録の ON / OFF。
 - 書き込みは一時ファイル（`progress.json.tmp`）に書いてから置き換える（`File.Replace`）。置き換え前の版は `progress.json.bak` に残す。書き込み中にアプリが落ちても、前の版か新しい版のどちらかが残る。
 - 保存する時：クリアしたとき、手本を書けたとき、それまでより先のステージを始めたとき、設定を閉じたとき。
 - 読み込み：ファイルが壊れている（空、途中で切れている、JSON でない、型が違う）、または版番号が今の版と違うときは、`.bak` を試し、それも駄目なら既定値（初回起動と同じ）で始める。落ちない。値は読み込み時に補正する（範囲外の星・負のスコア・重複したステージ・知らない記号名・範囲外の音量）。
@@ -259,6 +267,8 @@ $1 Unistroke Recognizer をもとにした方式。
 | 効果音・BGM | `Assets/MarkSlash/Data/Sounds.asset` |
 | 演出のプレハブ | `Assets/MarkSlash/Data/Effects.asset` |
 | 保存データ | `Application.persistentDataPath/progress.json` |
+| 認識の記録 | `Application.persistentDataPath/RecognitionLog/recognition.jsonl` |
+| ビルド用スクリプト | `Scripts/Editor/BuildScript.cs`（出力は `Builds/<機種>/`） |
 | ステージ（1〜100） | `Assets/MarkSlash/Data/Stages/StageNNN.asset` |
 | ステージ一覧 | `Assets/MarkSlash/Data/StageDatabase.asset` |
 | 難易度の曲線・記号の導入順・101 面以降の上限 | `Assets/MarkSlash/Data/Difficulty.asset` |
@@ -269,7 +279,9 @@ $1 Unistroke Recognizer をもとにした方式。
 
 `Tools > MarkSlash` メニュー：
 
-- **Apply Player Settings**：縦固定、PC のウィンドウ設定、アプリ ID などを設定し直す。
+- **Apply Player Settings**：縦固定、PC のウィンドウ設定、アプリ名・会社名・バンドル ID・バージョン、Android の API レベルなどを設定し直す。
+- **Build > …**：機種ごと、または全機種のビルド（[BUILD.md](BUILD.md)）。
+- **Analyze Recognition Log...**：取り出した認識の記録を読み、しきい値ごとの結果を `Logs/RecognitionReport.txt` に書く。
 - **Generate Stages 1-100 (keeps hand-tuned)**：難易度の設定から 1〜100 面を書き出す。手で調整したステージは残す。
 - **Rebuild Scenes (overwrites)**：ステージの生成に加えて、Title・Main シーン、プレハブ、仮素材を作り直し、Build Settings を Title → Main にする（シーンとプレハブを手で変えた部分は消える）。`Theme`・`Sounds`・`Effects` は無ければ作り、入れた素材は残す。
 
@@ -278,10 +290,16 @@ $1 Unistroke Recognizer をもとにした方式。
 | 項目 | 値 |
 | --- | --- |
 | Product Name | MarkSlash |
-| Application Identifier | com.markslash.game（仮） |
+| Company Name | HarryNox |
+| Application Identifier（Android / iOS / macOS） | com.harrynox.markslash |
+| Version | 1.0.0（ビルド番号はビルドのたびに決める。[BUILD.md](BUILD.md#ビルド番号)） |
 | Default Orientation | Portrait |
 | Fullscreen Mode（PC） | Windowed |
 | Default Screen Size（PC） | 720 x 1280 |
 | Resizable Window（PC） | On |
-| Android Scripting Backend | IL2CPP（ARM64） |
+| Android | IL2CPP（ARM64）、最小 API 26、対象 API 36 |
+| macOS | ユニバーサル（Intel + Apple Silicon）、Mono |
+| Windows | x86_64、Mono |
 | Active Input Handling | Input System Package (New) |
+
+ビルドの手順、署名、実機への入れ方は [BUILD.md](BUILD.md)。
