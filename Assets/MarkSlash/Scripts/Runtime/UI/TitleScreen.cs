@@ -32,6 +32,8 @@ namespace MarkSlash.UI
         [SerializeField] SettingsView settings;
         [SerializeField] Button settingsBackButton;
 
+        Vector2[] _menuSlots;
+
         public TitlePage Page { get; private set; }
         public StageSelectView StageSelect => stageSelect;
         public SettingsView Settings => settings;
@@ -49,13 +51,34 @@ namespace MarkSlash.UI
             settings.Changed += () => sound.ApplyVolumes();
 
             if (quitButton != null)
-            {
-#if UNITY_IOS
-                quitButton.gameObject.SetActive(false);
-#else
                 quitButton.onClick.AddListener(Quit);
-#endif
+            ArrangeMenu(ShowsQuit(Application.platform));
+        }
+
+        // Apple advises against apps closing themselves, so iOS has no Quit; the other buttons
+        // then close up around the same middle.
+        public static bool ShowsQuit(RuntimePlatform platform) => platform != RuntimePlatform.IPhonePlayer;
+
+        public bool QuitShown => quitButton != null && quitButton.gameObject.activeSelf;
+
+        public void ArrangeMenu(bool showQuit)
+        {
+            var buttons = new[] { playButton, stageSelectButton, settingsButton, quitButton };
+            if (System.Array.IndexOf(buttons, null) >= 0)
+                return;
+            if (_menuSlots == null)
+            {
+                _menuSlots = new Vector2[buttons.Length];
+                for (int i = 0; i < buttons.Length; i++)
+                    _menuSlots[i] = ((RectTransform)buttons[i].transform).anchoredPosition;
             }
+            quitButton.gameObject.SetActive(showQuit);
+            int shown = showQuit ? buttons.Length : buttons.Length - 1;
+            int last = buttons.Length - 1;
+            var middle = (_menuSlots[0] + _menuSlots[last]) * 0.5f;
+            var step = (_menuSlots[last] - _menuSlots[0]) / last;
+            for (int i = 0; i < shown; i++)
+                ((RectTransform)buttons[i].transform).anchoredPosition = middle + step * (i - (shown - 1) * 0.5f);
         }
 
         void Start()

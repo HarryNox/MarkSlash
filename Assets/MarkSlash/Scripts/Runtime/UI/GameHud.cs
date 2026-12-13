@@ -255,6 +255,7 @@ namespace MarkSlash.UI
 
         public int ClearStars => clearStars != null ? clearStars.Shown : 0;
         public string ClearScoreText => clearScoreLabel != null ? clearScoreLabel.text : null;
+        public string ClearComboText => clearComboLabel != null ? clearComboLabel.text : null;
 
         public void SetPauseButtonVisible(bool visible)
         {

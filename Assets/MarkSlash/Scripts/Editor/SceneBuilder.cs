@@ -655,7 +655,7 @@ namespace MarkSlash.Editor
 
             var camera = CreateCameras();
             CreateBackground(camera);
-            CreateTitleAmbience();
+            var ambience = CreateTitleAmbience();
             var area = CreateCanvas(camera, out var canvasGo);
             var center = new Vector2(0.5f, 0.5f);
             var buttonSize = new Vector2(400f, 96f);
@@ -669,6 +669,8 @@ namespace MarkSlash.Editor
             var glow = main.AddComponent<LogoGlow>();
             SetField(glow, "logo", logoImage);
             SetField(glow, "halo", halo);
+            SetField(ambience, "menu", (RectTransform)area);
+            SetField(ambience, "passThrough", new Object[] { halo });
             OnBackground(CreateText(main.transform, "Tagline", "DRAW THE SIGN  ·  SLASH THEM ALL", 28, TextAnchor.MiddleCenter,
                 center, new Vector2(0f, 222f), new Vector2(680f, 40f), NeonAssets.BodyBold));
 
@@ -762,7 +764,7 @@ namespace MarkSlash.Editor
         }
 
         // One faint outline of each enemy kind drifting behind the menu.
-        static void CreateTitleAmbience()
+        static TitleAmbience CreateTitleAmbience()
         {
             var root = new GameObject("Drifters");
             var arts = new[] { "normal", "multi", "rush", "swoop", "armored", "boss" };
@@ -786,6 +788,7 @@ namespace MarkSlash.Editor
             }
             var ambience = root.AddComponent<TitleAmbience>();
             SetField(ambience, "drifters", drifters);
+            return ambience;
         }
 
         static Text CreateHeader(Transform parent, string title)

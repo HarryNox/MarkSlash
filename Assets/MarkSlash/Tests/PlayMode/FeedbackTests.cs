@@ -108,6 +108,45 @@ namespace MarkSlash.Tests
             Assert.IsNull(Hud.ComboText, "the combo ends when the window passes");
         }
 
+        // The clear screen shows the longest combo of the stage, not the one running at the end
+        // (a combo broken by damage, or one that ran out, still counts).
+        [UnityTest]
+        public IEnumerator ClearScreenShowsTheLongestComboOfTheStage()
+        {
+            yield return LoadMain();
+            UseIdleStage(SymbolId.Horizontal, SymbolId.V);
+            Time.captureDeltaTime = 1f / 30f;
+            for (int i = 0; i < 4; i++)
+                SpawnAround(SymbolId.Horizontal, i * 90f, 6f);
+            yield return DrawSymbol(SymbolId.Horizontal);
+            Assert.AreEqual(4, _game.Score.Combo);
+
+            yield return TakeHit();
+            Assert.AreEqual(0, _game.Score.Combo, "damage breaks the combo");
+            SpawnAround(SymbolId.V, 0f, 5f);
+            SpawnAround(SymbolId.V, 180f, 5f);
+            yield return DrawSymbol(SymbolId.V);
+            Assert.AreEqual(2, _game.Score.Combo);
+            int scoreBeforeClear = _game.Score.Score;
+
+            _game.ForceClear();
+            Assert.AreEqual(GameState.Cleared, _game.State);
+            Assert.AreEqual(4, _game.Score.MaxCombo);
+            Assert.AreEqual("Max Combo 4", Hud.ClearComboText);
+            Assert.AreEqual(scoreBeforeClear + _game.Hp * _game.Score.Rules.hpBonus, _game.LastClear.Score, "the HP bonus is added on top");
+        }
+
+        // Cleared without a single hit: the score is only the HP bonus, and there was no combo.
+        [UnityTest]
+        public IEnumerator ClearWithoutHitsShowsNoCombo()
+        {
+            yield return LoadMain();
+            UseIdleStage(SymbolId.Horizontal);
+            _game.ForceClear();
+            Assert.AreEqual(_game.MaxHp * _game.Score.Rules.hpBonus, _game.LastClear.Score);
+            Assert.AreEqual("Max Combo 0", Hud.ClearComboText);
+        }
+
         [UnityTest]
         public IEnumerator ComboTextIsOnlyRebuiltWhenTheComboChanges()
         {

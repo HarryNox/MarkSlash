@@ -163,9 +163,15 @@ namespace MarkSlash.Tests
             _game.Resume();
 
             UseIdleStage(SymbolId.Horizontal);
-            yield return null;
+            yield return Frames(1.6f);
+            for (int i = 0; i < 4; i++)
+                SpawnAround(SymbolId.Horizontal, 45f + i * 90f, 5f);
+            yield return Frames(0.3f);
+            yield return DrawSymbol(SymbolId.Horizontal);
+            Assert.AreEqual(4, _game.Score.Combo);
             _game.ForceClear();
             Assert.AreEqual(3, _game.LastClear.Stars);
+            Assert.AreEqual("Max Combo 4", Hud.ClearComboText);
             yield return WaitFor(() => Hud.PanelsSettled, 6f, "the clear screen");
             yield return Frames(0.3f);
             yield return Shot("12_clear");

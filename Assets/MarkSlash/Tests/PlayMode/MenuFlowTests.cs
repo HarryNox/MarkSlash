@@ -1,5 +1,6 @@
 using System.Collections;
 using System.IO;
+using System.Linq;
 using MarkSlash.Flow;
 using MarkSlash.Gameplay;
 using MarkSlash.Progress;
@@ -55,9 +56,7 @@ namespace MarkSlash.Tests
             yield return OpenTitle();
             Assert.AreEqual(TitlePage.Main, _title.Page);
             Assert.IsTrue(GameObject.Find("Main Menu/Logo").GetComponent<Image>().enabled, "the built-in logo shows until a theme replaces it");
-#if !UNITY_IOS
-            Assert.IsNotNull(GameObject.Find("Main Menu/Quit Button"));
-#endif
+            Assert.AreEqual(TitleScreen.ShowsQuit(Application.platform), _title.QuitShown);
             yield return Screenshots.Capture(_camera, "title", 720, 1280);
 
             yield return Click("Main Menu/Stage Select Button");
@@ -86,6 +85,8 @@ namespace MarkSlash.Tests
             Assert.Greater(record.Score, 0);
             Assert.AreEqual($"Score {record.Score}", Hud.ClearScoreText);
             Assert.AreEqual($"{record.Score}", Hud.ScoreText);
+            Assert.Greater(_game.Score.MaxCombo, 0, "stage 1 is cleared by slashing");
+            Assert.AreEqual($"Max Combo {_game.Score.MaxCombo}", Hud.ClearComboText);
             Assert.IsTrue(record.FirstClear);
             Assert.IsNotNull(GameObject.Find("Clear Panel/Next Button"));
             yield return Screenshots.Capture(_camera, "clear", 720, 1280);
@@ -118,6 +119,48 @@ namespace MarkSlash.Tests
 
             _game.LoadStage(1);
             Assert.AreEqual(GameState.Playing, _game.State, "the tutorial seen before the relaunch is not shown again");
+        }
+
+        // Apple advises against apps closing themselves: iOS has no Quit, and the other three
+        // buttons close up around the same middle with the same spacing.
+        [UnityTest]
+        public IEnumerator QuitIsLeftOutOnIOSAndTheOtherButtonsCloseUp()
+        {
+            Assert.IsFalse(TitleScreen.ShowsQuit(RuntimePlatform.IPhonePlayer));
+            foreach (var platform in new[] { RuntimePlatform.Android, RuntimePlatform.OSXPlayer, RuntimePlatform.WindowsPlayer,
+                         RuntimePlatform.OSXEditor, RuntimePlatform.WindowsEditor })
+                Assert.IsTrue(TitleScreen.ShowsQuit(platform), $"{platform} keeps Quit");
+
+            yield return OpenTitle();
+            Assert.IsTrue(_title.QuitShown, "this is not iOS");
+            var names = new[] { "Play Button", "Stage Select Button", "Settings Button", "Quit Button" };
+            Vector2 At(string name) => ((RectTransform)GameObject.Find("Main Menu/" + name).transform).anchoredPosition;
+            var four = new Vector2[4];
+            for (int i = 0; i < 4; i++)
+                four[i] = At(names[i]);
+            float step = four[0].y - four[1].y;
+            Assert.Greater(step, 0f);
+            Assert.AreEqual(step, four[2].y - four[3].y, 0.01f);
+            float middle = (four[0].y + four[3].y) * 0.5f;
+
+            _title.ArrangeMenu(false);
+            Assert.IsFalse(_title.QuitShown);
+            Assert.IsNull(GameObject.Find("Main Menu/Quit Button"));
+            var three = new Vector2[3];
+            for (int i = 0; i < 3; i++)
+                three[i] = At(names[i]);
+            Assert.AreEqual(step, three[0].y - three[1].y, 0.01f, "same spacing");
+            Assert.AreEqual(step, three[1].y - three[2].y, 0.01f, "same spacing");
+            Assert.AreEqual(middle, (three[0].y + three[2].y) * 0.5f, 0.01f, "same middle");
+            Assert.IsTrue(three.All(p => Mathf.Approximately(p.x, four[0].x)));
+            yield return null;
+            yield return Screenshots.Capture(_camera, "title_ios", 720, 1280);
+            yield return Screenshots.Capture(_camera, "title_ios_20x9", 540, 1200);
+
+            _title.ArrangeMenu(true);
+            Assert.IsTrue(_title.QuitShown);
+            for (int i = 0; i < 4; i++)
+                Assert.Less(Vector2.Distance(four[i], At(names[i])), 0.01f, $"{names[i]} back in place");
         }
 
         [UnityTest]
