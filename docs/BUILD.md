@@ -21,6 +21,7 @@ Android・iOS・macOS・Windows の 4 機種を、同じプロジェクトから
 | ビルド番号 | ビルドのたびに指定（下の「ビルド番号」） |
 | Android | IL2CPP、ARM64、最小 API 26（Android 8.0）、対象 API 36（Android 16） |
 | iOS | 最小 iOS 15.0、Xcode プロジェクトを出力 |
+| 加速度センサー | 使わない（Accelerometer Frequency 0） |
 | macOS | ユニバーサル（Intel + Apple Silicon）、Mono |
 | Windows | x86_64、Mono |
 
@@ -33,13 +34,13 @@ Unity のエディタでこのプロジェクトを開いているときは、�
 ### いちばん簡単な方法（スクリプト）
 
 ```sh
-tools/build-all.sh                 # iOS（Xcode プロジェクト）・macOS・Windows・Android APK
-tools/build-all.sh --verify-ios    # さらに Xcode プロジェクトを署名なしでコンパイルして確かめる
-tools/build-android.sh             # Android APK だけ
-tools/build-android.sh aab         # ストア用の App Bundle（リリース用の鍵が必要。下の「署名」）
+bash tools/build-all.sh                 # iOS（Xcode プロジェクト）・macOS・Windows・Android APK
+bash tools/build-all.sh --verify-ios    # さらに Xcode プロジェクトを署名なしでコンパイルして確かめる
+bash tools/build-android.sh             # Android APK だけ
+bash tools/build-android.sh aab         # ストア用の App Bundle（リリース用の鍵が必要。下の「署名」）
 ```
 
-- 後ろに Unity への引数を付けられる（例：`tools/build-android.sh -development`、`tools/build-all.sh -buildNumber 20`）。
+- 後ろに Unity への引数を付けられる（例：`bash tools/build-android.sh -development`、`bash tools/build-all.sh -buildNumber 20`）。
 - ログは `Logs/build-all.log`、`Logs/build-android.log`、`Logs/xcodebuild.log`。
 - 成功すると `MarkSlash build succeeded: <機種> <パス> <バイト数> bytes, version 1.0.0 (<ビルド番号>)` が出る。失敗すると `MarkSlash build failed:` が出て、終了コードが 1 になる。
 - `--verify-ios` のコンパイルは `/tmp` の一時フォルダで行い（数 GB）、終わったら消す。
@@ -121,7 +122,7 @@ keytool -genkeypair -v -keystore ~/keys/markslash-release.keystore -alias marksl
 export MARKSLASH_KEYSTORE=~/keys/markslash-release.keystore
 export MARKSLASH_KEY_ALIAS=markslash
 read -s MARKSLASH_KEYSTORE_PASS && export MARKSLASH_KEYSTORE_PASS
-tools/build-android.sh aab
+bash tools/build-android.sh aab
 ```
 
 ### 実機に入れる
@@ -174,7 +175,7 @@ tools/build-android.sh aab
     -captureScreenshot "$PWD/Logs/mac_title.png" -quitAfter 4
   ```
 
-  `-quitAfter` 秒後に画面を `-captureScreenshot` のパスへ保存し、1 秒後に終了する。ログは `~/Library/Logs/HarryNox/MarkSlash/Player.log`。
+  `-quitAfter` 秒後に画面を `-captureScreenshot` のパスへ保存し、1 秒後に終了する。ログは `~/Library/Logs/HarryNox/MarkSlash/Player.log`（`Captured ...` の行に画面の大きさと `targetFrameRate` が出る）。
 
 ## Windows
 
@@ -246,7 +247,7 @@ mkdir -p Logs/device
 adb pull /storage/emulated/0/Android/data/com.harrynox.markslash/files/RecognitionLog Logs/device/
 ```
 
-`Permission denied` などで取れない機種では、Development Build（`tools/build-android.sh -development`）を入れて次のようにする：
+`Permission denied` などで取れない機種では、Development Build（`bash tools/build-android.sh -development`）を入れて次のようにする：
 
 ```sh
 adb shell run-as com.harrynox.markslash ls files
