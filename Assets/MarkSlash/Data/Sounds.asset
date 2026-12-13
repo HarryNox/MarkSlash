@@ -14,45 +14,102 @@ MonoBehaviour:
   m_EditorClassIdentifier: MarkSlash.Runtime::MarkSlash.Audio.SoundSet
   sounds:
   - cue: 0
-    clip: {fileID: 0}
+    clip: {fileID: 8300000, guid: 7c71e92eacae44700bb48b83b71b0b67, type: 3}
     volume: 1
+    steps: []
+  - cue: 12
+    clip: {fileID: 8300000, guid: c7456859601334dd1b1f4831d1cc25dd, type: 3}
+    volume: 1
+    steps: []
   - cue: 1
-    clip: {fileID: 0}
+    clip: {fileID: 8300000, guid: 6cfd1fd0b0e344773862c9a861de4e3e, type: 3}
     volume: 1
+    steps: []
   - cue: 2
-    clip: {fileID: 0}
+    clip: {fileID: 8300000, guid: c1443d391a2d84499bce26774d17be50, type: 3}
     volume: 1
+    steps: []
   - cue: 3
-    clip: {fileID: 0}
+    clip: {fileID: 8300000, guid: bb9c2bf87e61d477e8e665b3631381ff, type: 3}
     volume: 1
+    steps: []
+  - cue: 11
+    clip: {fileID: 8300000, guid: ead90dfc8c1444088a2166744c8d8e2b, type: 3}
+    volume: 1
+    steps: []
   - cue: 4
-    clip: {fileID: 0}
+    clip: {fileID: 8300000, guid: 7dc11643856014b4c82f1c4e0fb33c67, type: 3}
     volume: 1
-  - cue: 5
-    clip: {fileID: 0}
-    volume: 1
-  - cue: 6
-    clip: {fileID: 0}
-    volume: 1
-  - cue: 7
-    clip: {fileID: 0}
-    volume: 1
-  - cue: 8
-    clip: {fileID: 0}
-    volume: 1
-  - cue: 9
-    clip: {fileID: 0}
-    volume: 1
+    steps:
+    - {fileID: 8300000, guid: 7dc11643856014b4c82f1c4e0fb33c67, type: 3}
+    - {fileID: 8300000, guid: 7170aac19461242bc8c570620a3e1fa7, type: 3}
+    - {fileID: 8300000, guid: 311c206ae6119481c878f34ca874c002, type: 3}
+    - {fileID: 8300000, guid: 2dfdb28efee4f4dc8b6a75825ca80530, type: 3}
+    - {fileID: 8300000, guid: df6b6f4b8dd3944f7b540d4f8a97841c, type: 3}
+    - {fileID: 8300000, guid: d2396944945c94134a332e48f92732e7, type: 3}
+    - {fileID: 8300000, guid: 0aefa9ef852874f2ebde0544483038fa, type: 3}
+    - {fileID: 8300000, guid: e9c6fee6ce84f4adeba4f329cc635a62, type: 3}
   - cue: 10
-    clip: {fileID: 0}
+    clip: {fileID: 8300000, guid: 92fef0e7681ac47eca795d703d4a0de9, type: 3}
     volume: 1
+    steps:
+    - {fileID: 8300000, guid: 92fef0e7681ac47eca795d703d4a0de9, type: 3}
+    - {fileID: 8300000, guid: 19905c3866b9947b5854eb641bdb7732, type: 3}
+    - {fileID: 8300000, guid: 1b4ce373a6d9e41f297931450fd3bd64, type: 3}
+  - cue: 5
+    clip: {fileID: 8300000, guid: 786fd41ab35d84310b3fe5703281a2b4, type: 3}
+    volume: 1
+    steps: []
+  - cue: 13
+    clip: {fileID: 8300000, guid: 0321ff11dbd9547ccbaf0aa1c6bea257, type: 3}
+    volume: 1
+    steps: []
+  - cue: 14
+    clip: {fileID: 8300000, guid: 1b7eefe6b9f3d4eabb92cade783f9cf2, type: 3}
+    volume: 1
+    steps: []
+  - cue: 6
+    clip: {fileID: 8300000, guid: 658f655017bd444e59e314986c0d2db2, type: 3}
+    volume: 1
+    steps: []
+  - cue: 15
+    clip: {fileID: 8300000, guid: acb2b314d539e44619aa0f0805d05c75, type: 3}
+    volume: 1
+    steps: []
+  - cue: 7
+    clip: {fileID: 8300000, guid: 045678e6d94854758983a6970ff0d774, type: 3}
+    volume: 1
+    steps: []
+  - cue: 16
+    clip: {fileID: 8300000, guid: f99f63958944a4264a89660f558f9a0d, type: 3}
+    volume: 1
+    steps:
+    - {fileID: 8300000, guid: f99f63958944a4264a89660f558f9a0d, type: 3}
+    - {fileID: 8300000, guid: c54ba9f1b75264c238adcfd5aee7458c, type: 3}
+    - {fileID: 8300000, guid: 95719af9474e34bb58d6c48c8a70aef3, type: 3}
+  - cue: 8
+    clip: {fileID: 8300000, guid: ce4662b7f3c7d4f7289e56eb3daf5baf, type: 3}
+    volume: 1
+    steps: []
+  - cue: 9
+    clip: {fileID: 8300000, guid: 592af04a4b27e4c18ab0cc6dca052a33, type: 3}
+    volume: 1
+    steps: []
+  - cue: 17
+    clip: {fileID: 8300000, guid: 130f61c8d60a546fcb6dad70f55bb593, type: 3}
+    volume: 1
+    steps: []
+  - cue: 18
+    clip: {fileID: 8300000, guid: 99c82f863a2b0489fbd458ef7f5ed2c0, type: 3}
+    volume: 1
+    steps: []
   music:
   - cue: 1
-    clip: {fileID: 0}
+    clip: {fileID: 8300000, guid: f0db9ebb5bbbd43d8a4b7532c67cb3d7, type: 3}
     volume: 1
   - cue: 2
-    clip: {fileID: 0}
+    clip: {fileID: 8300000, guid: 012bd9704d7654570b73a13b83e275e5, type: 3}
     volume: 1
   - cue: 3
-    clip: {fileID: 0}
+    clip: {fileID: 8300000, guid: 9b7ed78363c0b4522a577fa8807bd660, type: 3}
     volume: 1

@@ -67,7 +67,7 @@ namespace MarkSlash.UI
         void Update()
         {
             if (BackInput.WasPressed())
-                Back();
+                BackKey();
         }
 
         public void Show(TitlePage page)
@@ -90,6 +90,14 @@ namespace MarkSlash.UI
             if (SceneFlow.IsLoading || Page == TitlePage.Main)
                 return;
             Show(TitlePage.Main);
+        }
+
+        void BackKey()
+        {
+            if (SceneFlow.IsLoading || Page == TitlePage.Main)
+                return;
+            sound.Play(SoundCue.UiBack);
+            Back();
         }
 
         void StartStage(int stage)

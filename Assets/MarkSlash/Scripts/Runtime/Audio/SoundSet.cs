@@ -13,6 +13,8 @@ namespace MarkSlash.Audio
             public SoundCue cue;
             public AudioClip clip;
             [Range(0f, 1f)] public float volume;
+            [Tooltip("Optional, for graded cues (Combo, Armor Break, Star): one clip per step. A step past the end uses the last one.")]
+            public AudioClip[] steps;
         }
 
         [Serializable]
@@ -26,15 +28,26 @@ namespace MarkSlash.Audio
         [SerializeField] List<SoundEntry> sounds = new List<SoundEntry>();
         [SerializeField] List<MusicEntry> music = new List<MusicEntry>();
 
-        public AudioClip Get(SoundCue cue, out float volume)
+        public AudioClip Get(SoundCue cue, out float volume) => Get(cue, 0, out volume);
+
+        // The clip of a step when the cue has steps, its single clip otherwise.
+        public AudioClip Get(SoundCue cue, int step, out float volume)
         {
             foreach (var e in sounds)
             {
-                if (e.cue == cue && e.clip != null)
+                if (e.cue != cue)
+                    continue;
+                var clip = e.clip;
+                if (e.steps != null && e.steps.Length > 0)
                 {
-                    volume = e.volume;
-                    return e.clip;
+                    var stepped = e.steps[Mathf.Clamp(step, 0, e.steps.Length - 1)];
+                    if (stepped != null)
+                        clip = stepped;
                 }
+                if (clip == null)
+                    continue;
+                volume = e.volume;
+                return clip;
             }
             volume = 0f;
             return null;
@@ -72,6 +85,13 @@ namespace MarkSlash.Audio
         {
             sounds.RemoveAll(e => e.cue == cue);
             sounds.Add(new SoundEntry { cue = cue, clip = clip, volume = volume });
+        }
+
+        // A graded cue: the first step is also its single clip.
+        public void SetSteps(SoundCue cue, AudioClip[] steps, float volume = 1f)
+        {
+            sounds.RemoveAll(e => e.cue == cue);
+            sounds.Add(new SoundEntry { cue = cue, clip = steps != null && steps.Length > 0 ? steps[0] : null, volume = volume, steps = steps });
         }
 
         public void Set(MusicCue cue, AudioClip clip, float volume = 1f)
