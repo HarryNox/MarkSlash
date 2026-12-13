@@ -23,6 +23,8 @@ namespace MarkSlash.Editor
         const string DataDir = Root + "/Data";
         const string StageDir = DataDir + "/Stages";
         const string ScenePath = Root + "/Scenes/Main.unity";
+        const string EnemyPrefabPath = PrefabDir + "/Enemy.prefab";
+        const string SymbolArtPath = DataDir + "/SymbolArt.asset";
         const string CirclePath = ArtDir + "/Circle.png";
         const string UnlitMaterialPath = "Packages/com.unity.render-pipelines.universal/Runtime/Materials/Sprite-Unlit-Default.mat";
 
@@ -78,9 +80,10 @@ namespace MarkSlash.Editor
             CreateSampleStages();
             var circle = CreateCircleSprite();
             var unlit = AssetDatabase.LoadAssetAtPath<Material>(UnlitMaterialPath);
-            var art = LoadOrCreate<SymbolArt>(DataDir + "/SymbolArt.asset");
-            var enemy = CreateEnemyPrefab(circle, unlit);
-            BuildScene(circle, unlit, enemy, art);
+            LoadOrCreate<SymbolArt>(SymbolArtPath);
+            CreateEnemyPrefab(circle, unlit);
+            AssetDatabase.SaveAssets();
+            BuildScene(circle, unlit);
         }
 
         public static void RebuildAllBatch()
@@ -128,7 +131,7 @@ namespace MarkSlash.Editor
             return AssetDatabase.LoadAssetAtPath<Sprite>(CirclePath);
         }
 
-        static Enemy CreateEnemyPrefab(Sprite circle, Material unlit)
+        static void CreateEnemyPrefab(Sprite circle, Material unlit)
         {
             EnsureFolder(PrefabDir);
             var go = new GameObject("Enemy");
@@ -143,9 +146,8 @@ namespace MarkSlash.Editor
             SetField(enemy, "symbolGraphic", symbol);
             SetField(enemy, "radius", 0.45f);
 
-            var prefab = PrefabUtility.SaveAsPrefabAsset(go, PrefabDir + "/Enemy.prefab");
+            PrefabUtility.SaveAsPrefabAsset(go, EnemyPrefabPath);
             Object.DestroyImmediate(go);
-            return prefab.GetComponent<Enemy>();
         }
 
         static SymbolGraphic CreateSymbolGraphic(Transform parent, Material unlit, float size, float width, Color color, int order)
@@ -185,10 +187,17 @@ namespace MarkSlash.Editor
             return line;
         }
 
-        static void BuildScene(Sprite circle, Material unlit, Enemy enemyPrefab, SymbolArt art)
+        static void BuildScene(Sprite circle, Material unlit)
         {
             EnsureFolder(Path.GetDirectoryName(ScenePath));
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            var enemyPrefab = AssetDatabase.LoadAssetAtPath<Enemy>(EnemyPrefabPath);
+            var art = AssetDatabase.LoadAssetAtPath<SymbolArt>(SymbolArtPath);
+            circle = AssetDatabase.LoadAssetAtPath<Sprite>(CirclePath);
+            unlit = AssetDatabase.LoadAssetAtPath<Material>(UnlitMaterialPath);
+            if (enemyPrefab == null || art == null || circle == null)
+                throw new System.InvalidOperationException("Generated assets are missing");
 
             var letterbox = new GameObject("Letterbox Camera").AddComponent<Camera>();
             letterbox.clearFlags = CameraClearFlags.SolidColor;

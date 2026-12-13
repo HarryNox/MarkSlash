@@ -227,10 +227,12 @@ namespace MarkSlash.Tests
             for (int i = 0; i < 600; i++)
             {
                 float a = i * 0.35f;
-                scribble.Add(rect.center + new Vector2(Mathf.Cos(a), Mathf.Sin(a * 1.3f)) * rect.height * 0.4f);
+                scribble.Add(rect.center + new Vector2(Mathf.Cos(a) * rect.width, Mathf.Sin(a * 1.3f) * rect.height) * 0.4f);
             }
+            int misses = _game.MissCount;
             yield return DrawScreen(scribble);
             Assert.IsFalse(_game.LastRecognition.Success);
+            Assert.AreEqual(misses + 1, _game.MissCount);
             Assert.AreEqual(1, CountOf(SymbolId.Vertical));
         }
 
