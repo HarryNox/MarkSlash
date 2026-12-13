@@ -36,6 +36,15 @@ namespace MarkSlash.UI
         [SerializeField] Text clearScoreLabel;
         [SerializeField] Text clearBestLabel;
         [SerializeField] Text clearComboLabel;
+        [SerializeField] ClearSequence clearSequence;
+
+        [Header("Motion")]
+        [SerializeField] Punch scorePunch;
+        [SerializeField] Punch comboPunch;
+        [SerializeField] HpPips hpPips;
+        [Tooltip("Filled image under the boss label, showing the HP left.")]
+        [SerializeField] Image bossBar;
+        [SerializeField] Color[] comboColors = { new Color(0.22f, 0.95f, 1f), new Color(1f, 0.24f, 0.62f), new Color(1f, 0.85f, 0.3f) };
 
         public event Action PauseClicked;
         public event Action RetryClicked;
@@ -44,6 +53,7 @@ namespace MarkSlash.UI
         public event Action StagesClicked;
 
         int _shownCombo = -1;
+        int _shownScore = -1;
         Button[] _clearButtons;
         Vector2[] _clearSlots;
         RectTransform _clearCard;
@@ -121,18 +131,30 @@ namespace MarkSlash.UI
                 stageLabel.text = $"Stage {stageNumber}";
         }
 
+        // The label is the caption; the pips show the count.
         public void SetHp(int hp, int max)
         {
             if (hpLabel != null)
-                hpLabel.text = $"HP {hp}/{max}";
+                hpLabel.text = "HP";
+            if (hpPips != null)
+                hpPips.Show(hp, max);
         }
+
+        public int HpShown => hpPips != null ? hpPips.Lit : 0;
 
         public void SetScore(int score)
         {
-            if (scoreLabel != null)
-                scoreLabel.text = $"Score {score}";
+            if (scoreLabel != null && score != _shownScore)
+            {
+                scoreLabel.text = score.ToString();
+                if (score > _shownScore && _shownScore >= 0 && scorePunch != null)
+                    scorePunch.Play(0.22f);
+                _shownScore = score;
+            }
         }
 
+        // The number of the combo, big, over a "COMBO" caption; it bounces each time it grows and
+        // warms from cyan to pink (5 and up) to gold (10 and up).
         public void SetCombo(int combo)
         {
             if (comboLabel == null)
@@ -140,9 +162,15 @@ namespace MarkSlash.UI
             bool visible = combo >= 2;
             if (visible && combo != _shownCombo)
             {
-                comboLabel.text = $"{combo} Combo";
+                comboLabel.text = combo.ToString();
+                if (comboColors != null && comboColors.Length > 0)
+                    comboLabel.color = comboColors[Mathf.Clamp(combo >= 10 ? 2 : combo >= 5 ? 1 : 0, 0, comboColors.Length - 1)];
+                if (combo > _shownCombo && comboPunch != null)
+                    comboPunch.Play(0.45f);
                 _shownCombo = combo;
             }
+            if (!visible)
+                _shownCombo = -1;
             if (comboLabel.gameObject.activeSelf != visible)
                 comboLabel.gameObject.SetActive(visible);
         }
@@ -156,6 +184,8 @@ namespace MarkSlash.UI
                 return;
             bossLabel.text = $"Boss {hp}/{max}";
             bossLabel.gameObject.SetActive(true);
+            if (bossBar != null)
+                bossBar.fillAmount = max > 0 ? (float)hp / max : 0f;
         }
 
         public void HideBoss()
@@ -180,8 +210,14 @@ namespace MarkSlash.UI
 
         public void HideClear() => SetActive(clearPanel, false);
 
-        public void ShowClear(ClearRecord record, int maxCombo, bool hasNext, Theme theme)
+        public void ShowClear(ClearRecord record, int maxCombo, bool hasNext, Theme theme, float delay = 0f)
         {
+            if (clearPanel != null)
+            {
+                var intro = clearPanel.GetComponent<PanelIntro>();
+                if (intro != null)
+                    intro.Delay(delay);
+            }
             SetActive(clearPanel, true);
             if (nextButton != null)
                 nextButton.gameObject.SetActive(hasNext);
@@ -194,6 +230,27 @@ namespace MarkSlash.UI
                 clearBestLabel.text = record.NewBestScore ? "New Best!" : $"Best {record.BestScore}";
             if (clearComboLabel != null)
                 clearComboLabel.text = $"Max Combo {maxCombo}";
+            if (clearSequence != null)
+                clearSequence.Play(record.Stars, delay);
+        }
+
+        public ClearSequence ClearSequence => clearSequence;
+
+        // True once every open panel has finished coming in.
+        public bool PanelsSettled
+        {
+            get
+            {
+                foreach (var panel in new[] { clearPanel, gameOverPanel, pausePanel })
+                {
+                    if (panel == null || !panel.activeInHierarchy)
+                        continue;
+                    var intro = panel.GetComponent<PanelIntro>();
+                    if (intro != null && !intro.Done)
+                        return false;
+                }
+                return clearSequence == null || !clearPanel.activeInHierarchy || clearSequence.Finished;
+            }
         }
 
         public int ClearStars => clearStars != null ? clearStars.Shown : 0;

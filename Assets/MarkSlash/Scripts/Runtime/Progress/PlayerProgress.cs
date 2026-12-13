@@ -147,6 +147,13 @@ namespace MarkSlash.Progress
             set => _data.soundVolume = Mathf.Clamp01(value);
         }
 
+        // No screen shake or flashes, for players who find them uncomfortable.
+        public bool ReduceEffects
+        {
+            get => _data.reduceEffects;
+            set => _data.reduceEffects = value;
+        }
+
         public bool RecognitionLogEnabled
         {
             get => _data.recognitionLog;

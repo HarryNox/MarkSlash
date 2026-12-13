@@ -32,6 +32,8 @@ namespace MarkSlash.Progress
         public float musicVolume = DefaultMusicVolume;
         public float soundVolume = DefaultSoundVolume;
         public bool recognitionLog;
+        // Calmer effects: no screen shake or flashes. Added after version 1; missing reads as off.
+        public bool reduceEffects;
 
         public void Sanitize()
         {

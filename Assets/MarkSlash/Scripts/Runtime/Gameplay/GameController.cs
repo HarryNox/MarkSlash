@@ -9,6 +9,7 @@ using MarkSlash.Scoring;
 using MarkSlash.Stages;
 using MarkSlash.Theming;
 using MarkSlash.UI;
+using MarkSlash.Visuals;
 using UnityEngine;
 
 namespace MarkSlash.Gameplay
@@ -53,6 +54,8 @@ namespace MarkSlash.Gameplay
         [Tooltip("Strokes shorter than this fraction of the view height are treated as taps.")]
         [SerializeField] float minStrokeLength = 0.05f;
         [SerializeField] ScoreRules scoreRules = new ScoreRules();
+        [Tooltip("Seconds between the boss appearing and its music starting (the alarm plays first).")]
+        [SerializeField] float bossMusicDelay = 2.3f;
 
         public GameState State { get; private set; }
         public int StageNumber { get; private set; }
@@ -79,6 +82,7 @@ namespace MarkSlash.Gameplay
         public EffectPlayer Effects => effects;
         public Hero Hero => hero;
         public StageDatabase Database => stageDatabase;
+        public StrokeInput StrokeInput => strokeInput;
         SymbolArt Art => Theme != null ? Theme.SymbolArt : null;
         PlayerProgress Progress => PlayerProgress.Current;
 
@@ -106,6 +110,19 @@ namespace MarkSlash.Gameplay
         public event System.Action<Enemy> ArmorBroken;
         // An enemy fell to a stroke (not to touching the hero).
         public event System.Action<Enemy> EnemyDefeated;
+        // A stroke was recognized and struck (also when it hit nothing). Comes after the two above.
+        public event System.Action<StrokeReport> StrokeStruck;
+        // A stroke ended: whether it was recognized, and its points on the screen. Not for taps.
+        public event System.Action<bool, IReadOnlyList<Vector2>> StrokeJudged;
+        // A stroke matched nothing; the cross is shown here.
+        public event System.Action<Vector3> Missed;
+        // The hero lost one HP.
+        public event System.Action<Vector3> Damaged;
+        public event System.Action<Boss> BossAppeared;
+        // The stage's play begins (after any tutorial).
+        public event System.Action StageStarted;
+        public event System.Action StageCleared;
+        public event System.Action StageFailed;
 
         readonly List<Enemy> _enemies = new List<Enemy>();
         readonly Queue<SymbolId> _tutorialQueue = new Queue<SymbolId>();
@@ -122,6 +139,7 @@ namespace MarkSlash.Gameplay
         int _spawnIndex;
         float _stageTime;
         float _invulnerableUntil;
+        float _bossMusicAt = -1f;
         GameState _stateBeforePause;
 
         void Awake()
@@ -191,6 +209,8 @@ namespace MarkSlash.Gameplay
             LastClear = default;
             _score.Reset();
             hero.SetBlinking(false, 0f);
+            hero.SetHp(Hp);
+            _bossMusicAt = -1f;
             if (effects != null)
                 effects.Clear();
 
@@ -217,9 +237,9 @@ namespace MarkSlash.Gameplay
                 }
                 _armorTutorialPending = stageDatabase.IntroducesArmored(stageNumber) && !Progress.HasSeenIntro(PlayerProgress.ArmoredIntro);
             }
-            AdvanceTutorial();
             if (sound != null)
                 sound.PlayMusic(MusicCue.Stage);
+            AdvanceTutorial();
             if (Progress.NoteReached(stageNumber))
                 Progress.Save();
         }
@@ -301,11 +321,20 @@ namespace MarkSlash.Gameplay
             if (State == GameState.Tutorial && _tutorialEnemy != null)
                 _tutorialEnemy.Step(hero.transform.position, Time.deltaTime);
 
+            if (sound != null)
+                sound.SetLoop(SoundCue.StrokeLoop, strokeInput.IsDrawing && (State == GameState.Playing || State == GameState.Tutorial));
+
             if (State != GameState.Playing)
                 return;
 
             float dt = Time.deltaTime * EnemyTimeScale;
             _stageTime += dt;
+            if (_bossMusicAt >= 0f && _stageTime >= _bossMusicAt)
+            {
+                _bossMusicAt = -1f;
+                if (sound != null)
+                    sound.PlayMusic(MusicCue.Boss);
+            }
             SpawnDue(dt);
             UpdateBoss(dt);
             MoveEnemies(dt);
@@ -393,8 +422,12 @@ namespace MarkSlash.Gameplay
                 _boss.Init(data, Art, center, arena.BossSpawnDistance, Theme != null ? Theme.Get(ThemeSlot.Boss) : null);
                 _summons = new SummonSchedule(data, data.appearTime);
                 hud.SetBoss(_boss.Hp, _boss.MaxHp);
+                // The alarm plays over silence, the boss music starts with its impact.
                 if (sound != null)
-                    sound.PlayMusic(MusicCue.Boss);
+                    sound.StopMusic();
+                PlaySound(SoundCue.BossAppear);
+                _bossMusicAt = _stageTime + bossMusicDelay;
+                BossAppeared?.Invoke(_boss);
             }
 
             _dueSummons.Clear();
@@ -436,10 +469,12 @@ namespace MarkSlash.Gameplay
                 Hp--;
                 _invulnerableUntil = Time.time + invulnerableDuration;
                 hud.SetHp(Hp, maxHp);
+                hero.SetHp(Hp);
                 _score.BreakCombo();
                 hud.SetCombo(0);
                 PlaySound(SoundCue.Damage);
                 SpawnEffect(EffectCue.Damage, center);
+                Damaged?.Invoke(center);
             }
 
             if (Hp <= 0)
@@ -465,7 +500,9 @@ namespace MarkSlash.Gameplay
             hud.ShowGameOver(true);
             if (sound != null)
                 sound.StopMusic();
+            _bossMusicAt = -1f;
             PlaySound(SoundCue.GameOver);
+            StageFailed?.Invoke();
         }
 
         void Clear()
@@ -482,11 +519,14 @@ namespace MarkSlash.Gameplay
 
             bool hasNext = stageDatabase != null && stageDatabase.Has(StageNumber + 1);
             hud.SetScore(_score.Score);
-            hud.ShowClear(LastClear, _score.MaxCombo, hasNext, Theme);
+            // After a boss, the panel waits a moment so its fall can be seen.
+            hud.ShowClear(LastClear, _score.MaxCombo, hasNext, Theme, _stage != null && _stage.HasBoss ? 1.1f : 0f);
             if (sound != null)
                 sound.StopMusic();
+            _bossMusicAt = -1f;
             PlaySound(SoundCue.StageClear);
             SpawnEffect(EffectCue.StageClear, hero.transform.position);
+            StageCleared?.Invoke();
 
             Progress.Save();
             if (hasNext)
@@ -518,6 +558,8 @@ namespace MarkSlash.Gameplay
             tutorialGuide.gameObject.SetActive(false);
             hud.ShowTutorial(false, false);
             State = GameState.Playing;
+            PlaySound(SoundCue.StageStart);
+            StageStarted?.Invoke();
         }
 
         // The plates of the first armored enemy in the stage, so the explanation shows what is coming.
@@ -543,16 +585,23 @@ namespace MarkSlash.Gameplay
                 ShowMiss(points);
                 return;
             }
+            var report = new StrokeReport { Symbol = symbol };
+            var at = _tutorialEnemy.transform.position;
             if (!defeated)
             {
-                SpawnEffect(EffectCue.ArmorBreak, _tutorialEnemy.transform.position);
-                PlaySound(SoundCue.ArmorBreak);
+                SpawnEffect(EffectCue.ArmorBreak, at);
+                PlaySound(SoundCue.ArmorBreak, _tutorialEnemy.ArmorMax - _tutorialEnemy.ArmorLeft - 1);
                 ArmorBroken?.Invoke(_tutorialEnemy);
+                report.Hits.Add(Hit(HitKind.PlateBroken, _tutorialEnemy, 0));
+                StrokeStruck?.Invoke(report);
                 return;
             }
 
-            SpawnEffect(EffectCue.EnemyDefeat, _tutorialEnemy.transform.position);
+            SpawnEffect(EffectCue.EnemyDefeat, at);
             PlaySound(SoundCue.EnemyDefeat);
+            PlaySound(SoundCue.ArmorBreak, _tutorialEnemy.ArmorMax - 1);
+            report.Hits.Add(Hit(HitKind.ArmoredDefeat, _tutorialEnemy, 0));
+            StrokeStruck?.Invoke(report);
             RemoveTutorialEnemy();
             _armorTutorialPending = false;
             if (Progress.MarkIntroSeen(PlayerProgress.ArmoredIntro))
@@ -575,6 +624,9 @@ namespace MarkSlash.Gameplay
 
         void OnStrokeEnded(IReadOnlyList<Vector2> points)
         {
+            // The hiss ends with the stroke, before its result sounds.
+            if (sound != null)
+                sound.SetLoop(SoundCue.StrokeLoop, false);
             if (State != GameState.Playing && State != GameState.Tutorial)
                 return;
             if (IsTap(points))
@@ -584,6 +636,7 @@ namespace MarkSlash.Gameplay
             LastRecognition = result;
             LogRecognition(result, points);
             PlaySound(result.Success ? SoundCue.RecognizeSuccess : SoundCue.RecognizeFail);
+            StrokeJudged?.Invoke(result.Success, points);
 
             if (State == GameState.Tutorial && _tutorialQueue.Count == 0)
             {
@@ -625,6 +678,12 @@ namespace MarkSlash.Gameplay
             var hits = new StrokeHits();
             var broken = new List<Enemy>();
             var fallen = new List<Enemy>();
+            // For the report, in the order the score counts hits: enemies, armored, plates, boss.
+            var defeats = new List<HitInfo>();
+            var armoredDefeats = new List<HitInfo>();
+            var plates = new List<HitInfo>();
+            var cleared = new List<HitInfo>();
+            int topPlateStep = -1;
             for (int i = _enemies.Count - 1; i >= 0; i--)
             {
                 var enemy = _enemies[i];
@@ -633,9 +692,15 @@ namespace MarkSlash.Gameplay
                 if (defeated)
                 {
                     if (enemy.IsArmored)
+                    {
                         hits.armoredDefeated++;
+                        armoredDefeats.Add(Hit(HitKind.ArmoredDefeat, enemy, 0));
+                    }
                     else
+                    {
                         hits.enemiesDefeated++;
+                        defeats.Add(Hit(HitKind.Defeat, enemy, 0));
+                    }
                     SpawnEffect(EffectCue.EnemyDefeat, enemy.transform.position);
                     _enemies.RemoveAt(i);
                     fallen.Add(enemy);
@@ -643,12 +708,15 @@ namespace MarkSlash.Gameplay
                 else if (enemy.IsArmored)
                 {
                     hits.armorBroken++;
+                    topPlateStep = Mathf.Max(topPlateStep, enemy.ArmorMax - enemy.ArmorLeft - 1);
+                    plates.Add(Hit(HitKind.PlateBroken, enemy, 0));
                     SpawnEffect(EffectCue.ArmorBreak, enemy.transform.position);
                     broken.Add(enemy);
                 }
                 else
                 {
                     hits.symbolsCleared++;
+                    cleared.Add(Hit(HitKind.SymbolCleared, enemy, scoreRules.symbolPoints));
                     SpawnEffect(EffectCue.SymbolClear, enemy.transform.position);
                 }
             }
@@ -662,30 +730,85 @@ namespace MarkSlash.Gameplay
             }
 
             bool bossDefeated = false;
+            var bossHits = new List<HitInfo>();
             if (_boss != null && _boss.Strike(symbol, hero.transform.position, Arena))
             {
                 hits.bossHits = 1;
                 hud.SetBoss(_boss.Hp, _boss.MaxHp);
-                SpawnEffect(_boss.Hp == 0 ? EffectCue.BossDefeat : EffectCue.BossHit, _boss.transform.position);
+                var bossAt = _boss.transform.position;
+                SpawnEffect(_boss.Hp == 0 ? EffectCue.BossDefeat : EffectCue.BossHit, bossAt);
+                bossHits.Add(new HitInfo { kind = HitKind.BossHit, position = bossAt, look = EnemyLook.Boss, color = NeonPalette.Boss });
                 if (_boss.Hp == 0)
                 {
                     bossDefeated = true;
+                    bossHits.Add(new HitInfo { kind = HitKind.BossDefeat, position = bossAt, points = scoreRules.bossDefeatPoints, look = EnemyLook.Boss, color = NeonPalette.Boss });
                     DefeatBoss();
                 }
             }
 
             hits.bossDefeated = bossDefeated;
+            int comboBefore = _score.ComboAt(Time.time);
             var stroke = _score.AddStroke(Time.time, hits);
             hud.SetScore(_score.Score);
             hud.SetCombo(_score.ComboAt(Time.time));
-            if (hits.enemiesDefeated + hits.armoredDefeated > 0)
+
+            var report = new StrokeReport { Symbol = symbol, Combo = stroke.Combo, Points = stroke.Points };
+            int n = 0;
+            foreach (var list in new[] { defeats, armoredDefeats, plates })
+            {
+                foreach (var h in list)
+                {
+                    var hit = h;
+                    int basePoints = hit.kind == HitKind.Defeat ? scoreRules.enemyPoints
+                        : hit.kind == HitKind.ArmoredDefeat ? scoreRules.armoredEnemyPoints : scoreRules.armorPoints;
+                    hit.points = Mathf.RoundToInt(basePoints * _score.Multiplier(comboBefore + ++n));
+                    report.Hits.Add(hit);
+                }
+            }
+            foreach (var h in bossHits)
+            {
+                var hit = h;
+                if (hit.kind == HitKind.BossHit)
+                    hit.points = Mathf.RoundToInt(scoreRules.bossSymbolPoints * _score.Multiplier(comboBefore + ++n));
+                report.Hits.Add(hit);
+            }
+            report.Hits.AddRange(cleared);
+
+            int defeatedCount = hits.enemiesDefeated + hits.armoredDefeated;
+            if (defeatedCount >= 2)
+                PlaySound(SoundCue.DefeatMulti);
+            else if (defeatedCount == 1)
                 PlaySound(SoundCue.EnemyDefeat);
-            if (hits.armorBroken > 0)
-                PlaySound(SoundCue.ArmorBreak);
+            if (hits.armoredDefeated > 0)
+                PlaySound(SoundCue.ArmorBreak, 2);
+            else if (hits.armorBroken > 0)
+                PlaySound(SoundCue.ArmorBreak, topPlateStep);
+            if (hits.bossHits > 0 && !bossDefeated)
+                PlaySound(SoundCue.BossHit);
             if (stroke.ComboRaised)
-                PlaySound(SoundCue.Combo);
+                PlaySound(SoundCue.Combo, stroke.Combo - 2);
             if (bossDefeated)
                 PlaySound(SoundCue.BossDefeat);
+            StrokeStruck?.Invoke(report);
+        }
+
+        static HitInfo Hit(HitKind kind, Enemy enemy, int points)
+        {
+            return new HitInfo
+            {
+                kind = kind,
+                position = enemy.transform.position,
+                points = points,
+                look = enemy.Look,
+                color = NeonPalette.For(enemy.Look),
+                platesLeft = enemy.ArmorLeft,
+            };
+        }
+
+        void PlaySound(SoundCue cue, int step)
+        {
+            if (sound != null)
+                sound.Play(cue, step);
         }
 
         void PlaySound(SoundCue cue)
@@ -706,6 +829,13 @@ namespace MarkSlash.Gameplay
             RemoveBoss();
             ClearEnemies();
             hud.HideBoss();
+        }
+
+        // Strikes as if the symbol had been drawn and recognized. For the benchmark and the demo.
+        internal void StrikeSymbol(SymbolId symbol)
+        {
+            if (State == GameState.Playing)
+                Strike(symbol);
         }
 
         // Ends the current stage as cleared. For development tools and tests.
@@ -764,7 +894,9 @@ namespace MarkSlash.Gameplay
             var sum = Vector2.zero;
             foreach (var p in points)
                 sum += p;
-            missMarker.ShowAt(strokeInput.ToWorld(sum / points.Count));
+            var at = strokeInput.ToWorld(sum / points.Count);
+            missMarker.ShowAt(at);
+            Missed?.Invoke(at);
         }
 
         void RemoveEnemyAt(int index)

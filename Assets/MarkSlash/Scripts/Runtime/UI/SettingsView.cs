@@ -12,6 +12,8 @@ namespace MarkSlash.UI
         [SerializeField] Slider soundSlider;
         [SerializeField] Text musicValue;
         [SerializeField] Text soundValue;
+        [Tooltip("On: no screen shake or flashes.")]
+        [SerializeField] Toggle reduceEffectsToggle;
 
         [Header("Hidden: tap the header to show")]
         [SerializeField] TapCounter secretTap;
@@ -28,6 +30,7 @@ namespace MarkSlash.UI
         public Slider MusicSlider => musicSlider;
         public Slider SoundSlider => soundSlider;
         public Toggle RecognitionLogToggle => recognitionLogToggle;
+        public Toggle ReduceEffectsToggle => reduceEffectsToggle;
         public bool RecognitionLogRowVisible => recognitionLogRow != null && recognitionLogRow.activeSelf;
         public TapCounter SecretTap => secretTap;
 
@@ -37,6 +40,8 @@ namespace MarkSlash.UI
             soundSlider.onValueChanged.AddListener(v => Set(v, false));
             if (recognitionLogToggle != null)
                 recognitionLogToggle.onValueChanged.AddListener(SetRecognitionLog);
+            if (reduceEffectsToggle != null)
+                reduceEffectsToggle.onValueChanged.AddListener(SetReduceEffects);
             if (secretTap != null)
                 secretTap.Triggered += () => ShowRecognitionLogRow(true);
         }
@@ -49,6 +54,8 @@ namespace MarkSlash.UI
             soundSlider.SetValueWithoutNotify(progress.SoundVolume);
             if (recognitionLogToggle != null)
                 recognitionLogToggle.SetIsOnWithoutNotify(progress.RecognitionLogEnabled);
+            if (reduceEffectsToggle != null)
+                reduceEffectsToggle.SetIsOnWithoutNotify(progress.ReduceEffects);
             _refreshing = false;
             ShowRecognitionLogRow(progress.RecognitionLogEnabled);
             RefreshLabels();
@@ -70,6 +77,15 @@ namespace MarkSlash.UI
             Dirty = true;
             if (on)
                 Debug.Log($"Recognition log: {RecognitionLog.PathNextTo(_progress.Path)}");
+            Changed?.Invoke();
+        }
+
+        void SetReduceEffects(bool on)
+        {
+            if (_refreshing || _progress == null || _progress.ReduceEffects == on)
+                return;
+            _progress.ReduceEffects = on;
+            Dirty = true;
             Changed?.Invoke();
         }
 
