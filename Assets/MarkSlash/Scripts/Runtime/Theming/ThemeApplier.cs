@@ -25,6 +25,11 @@ namespace MarkSlash.Theming
                 if (image.gameObject.scene == scene)
                     image.Apply(theme);
             }
+            foreach (var text in FindObjectsByType<ThemedText>(FindObjectsInactive.Include))
+            {
+                if (text.gameObject.scene == scene)
+                    text.Apply(theme);
+            }
             foreach (var sprite in FindObjectsByType<ThemedSprite>(FindObjectsInactive.Include))
             {
                 if (sprite.gameObject.scene == scene)

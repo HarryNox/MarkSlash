@@ -44,6 +44,27 @@ namespace MarkSlash.Theming
         [Tooltip("Drawn over stage buttons that are not unlocked yet.")]
         [SerializeField] Sprite stageLocked;
 
+        [Header("Text")]
+        [Tooltip("Text that sits straight on the background: HUD, tutorial, headings, page numbers, settings labels. Text on buttons and panels keeps its own color.")]
+        [SerializeField] Color textOnBackground = DefaultTextOnBackground;
+        [Tooltip("Thin outline around that text. Alpha 0 turns it off.")]
+        [SerializeField] Color textOutline = DefaultTextOutline;
+
+        public static readonly Color DefaultTextOnBackground = Color.white;
+        public static readonly Color DefaultTextOutline = new Color(0f, 0f, 0f, 0.5f);
+
+        public Color TextOnBackground
+        {
+            get => textOnBackground;
+            set => textOnBackground = value;
+        }
+
+        public Color TextOutline
+        {
+            get => textOutline;
+            set => textOutline = value;
+        }
+
         public SymbolArt SymbolArt
         {
             get => symbolArt;

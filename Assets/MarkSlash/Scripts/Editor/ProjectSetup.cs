@@ -122,10 +122,8 @@ namespace MarkSlash.Editor
             var art = LoadOrCreate<SymbolArt>(SymbolArtPath);
             var theme = LoadOrCreate<Theme>(ThemePath);
             if (theme.SymbolArt == null)
-            {
                 theme.SymbolArt = art;
-                EditorUtility.SetDirty(theme);
-            }
+            EditorUtility.SetDirty(theme);
             var sounds = LoadOrCreate<SoundSet>(SoundsPath);
             sounds.FillSlots();
             EditorUtility.SetDirty(sounds);
@@ -459,18 +457,18 @@ namespace MarkSlash.Editor
             var resources = UiResources();
             var area = CreateCanvas(camera, out var canvasGo);
 
-            var stageLabel = CreateText(area, resources, "Stage Label", "Stage 1", 36, TextAnchor.UpperLeft,
-                new Vector2(0f, 1f), new Vector2(24f, -24f), new Vector2(320f, 60f));
-            var hpLabel = CreateText(area, resources, "HP Label", "HP 3/3", 36, TextAnchor.UpperRight,
-                new Vector2(1f, 1f), new Vector2(-130f, -24f), new Vector2(260f, 60f));
-            var scoreLabel = CreateText(area, resources, "Score Label", "Score 0", 32, TextAnchor.UpperLeft,
-                new Vector2(0f, 1f), new Vector2(24f, -80f), new Vector2(320f, 50f));
-            var comboLabel = CreateText(area, resources, "Combo Label", "2 Combo", 44, TextAnchor.MiddleCenter,
-                new Vector2(0.5f, 1f), new Vector2(0f, -160f), new Vector2(400f, 70f));
+            var stageLabel = OnBackground(CreateText(area, resources, "Stage Label", "Stage 1", 36, TextAnchor.UpperLeft,
+                new Vector2(0f, 1f), new Vector2(24f, -24f), new Vector2(320f, 60f)));
+            var hpLabel = OnBackground(CreateText(area, resources, "HP Label", "HP 3/3", 36, TextAnchor.UpperRight,
+                new Vector2(1f, 1f), new Vector2(-130f, -24f), new Vector2(260f, 60f)));
+            var scoreLabel = OnBackground(CreateText(area, resources, "Score Label", "Score 0", 32, TextAnchor.UpperLeft,
+                new Vector2(0f, 1f), new Vector2(24f, -80f), new Vector2(320f, 50f)));
+            var comboLabel = OnBackground(CreateText(area, resources, "Combo Label", "2 Combo", 44, TextAnchor.MiddleCenter,
+                new Vector2(0.5f, 1f), new Vector2(0f, -160f), new Vector2(400f, 70f)));
             comboLabel.gameObject.SetActive(false);
 
-            var bossLabel = CreateText(area, resources, "Boss Label", "Boss", 36, TextAnchor.UpperCenter,
-                new Vector2(0.5f, 1f), new Vector2(0f, -90f), new Vector2(320f, 60f));
+            var bossLabel = OnBackground(CreateText(area, resources, "Boss Label", "Boss", 36, TextAnchor.UpperCenter,
+                new Vector2(0.5f, 1f), new Vector2(0f, -90f), new Vector2(320f, 60f)));
             bossLabel.gameObject.SetActive(false);
 
             var pauseButton = CreateButton(area, resources, "Pause Button", "II", new Vector2(1f, 1f), new Vector2(-20f, -20f), new Vector2(90f, 70f));
@@ -488,11 +486,11 @@ namespace MarkSlash.Editor
             SetField(textAnchor, "target", tutorialGuide);
             SetField(textAnchor, "offset", new Vector3(0f, -TutorialGuideSize * 0.5f - 0.2f, 0f));
             var top = new Vector2(0.5f, 1f);
-            CreateText(tutorialText.transform, resources, "Message", "Draw this symbol", 40, TextAnchor.UpperCenter,
-                top, Vector2.zero, new Vector2(680f, 60f));
-            var rules = CreateText(tutorialText.transform, resources, "Rules",
+            OnBackground(CreateText(tutorialText.transform, resources, "Message", "Draw this symbol", 40, TextAnchor.UpperCenter,
+                top, Vector2.zero, new Vector2(680f, 60f)));
+            var rules = OnBackground(CreateText(tutorialText.transform, resources, "Rules",
                 "Draw an enemy's symbol anywhere to defeat it.\nEnemies slow down while you draw.", 28, TextAnchor.UpperCenter,
-                top, new Vector2(0f, -70f), new Vector2(680f, 90f));
+                top, new Vector2(0f, -70f), new Vector2(680f, 90f)));
             rules.gameObject.SetActive(false);
             tutorial.SetActive(false);
 
@@ -576,8 +574,8 @@ namespace MarkSlash.Editor
             var quit = CreateButton(main.transform, resources, "Quit Button", "Quit", center, new Vector2(0f, -340f), buttonSize);
 
             var select = CreateContainer(area, "Stage Select");
-            CreateText(select.transform, resources, "Header", "Stage Select", 48, TextAnchor.MiddleCenter,
-                new Vector2(0.5f, 1f), new Vector2(0f, -40f), new Vector2(600f, 80f));
+            OnBackground(CreateText(select.transform, resources, "Header", "Stage Select", 48, TextAnchor.MiddleCenter,
+                new Vector2(0.5f, 1f), new Vector2(0f, -40f), new Vector2(600f, 80f)));
             const int columns = 4, rows = 5;
             var cells = new Object[columns * rows];
             var cellSize = new Vector2(150f, 150f);
@@ -592,7 +590,7 @@ namespace MarkSlash.Editor
             float navY = -460f;
             var first = CreateButton(select.transform, resources, "First Page Button", "<<", center, new Vector2(-270f, navY), new Vector2(110f, 80f));
             var previous = CreateButton(select.transform, resources, "Previous Page Button", "<", center, new Vector2(-150f, navY), new Vector2(110f, 80f));
-            var pageLabel = CreateText(select.transform, resources, "Page Label", "1-20", 32, TextAnchor.MiddleCenter, center, new Vector2(0f, navY), new Vector2(180f, 80f));
+            var pageLabel = OnBackground(CreateText(select.transform, resources, "Page Label", "1-20", 32, TextAnchor.MiddleCenter, center, new Vector2(0f, navY), new Vector2(180f, 80f)));
             var next = CreateButton(select.transform, resources, "Next Page Button", ">", center, new Vector2(150f, navY), new Vector2(110f, 80f));
             var last = CreateButton(select.transform, resources, "Last Page Button", ">>", center, new Vector2(270f, navY), new Vector2(110f, 80f));
             var selectBack = CreateButton(select.transform, resources, "Back Button", "Back", new Vector2(0.5f, 0f), new Vector2(0f, 30f), new Vector2(260f, 80f));
@@ -606,8 +604,8 @@ namespace MarkSlash.Editor
             select.SetActive(false);
 
             var settings = CreateContainer(area, "Settings");
-            var settingsHeader = CreateText(settings.transform, resources, "Header", "Settings", 48, TextAnchor.MiddleCenter,
-                new Vector2(0.5f, 1f), new Vector2(0f, -40f), new Vector2(600f, 80f));
+            var settingsHeader = OnBackground(CreateText(settings.transform, resources, "Header", "Settings", 48, TextAnchor.MiddleCenter,
+                new Vector2(0.5f, 1f), new Vector2(0f, -40f), new Vector2(600f, 80f)));
             settingsHeader.raycastTarget = true;
             var secretTap = settingsHeader.gameObject.AddComponent<TapCounter>();
             var music = CreateVolumeRow(settings.transform, resources, "Music", 160f, out var musicValue);
@@ -704,8 +702,8 @@ namespace MarkSlash.Editor
         static Slider CreateVolumeRow(Transform parent, DefaultControls.Resources resources, string label, float y, out Text value)
         {
             var center = new Vector2(0.5f, 0.5f);
-            CreateText(parent, resources, label + " Label", label, 36, TextAnchor.MiddleLeft, center, new Vector2(-150f, y + 50f), new Vector2(300f, 60f));
-            value = CreateText(parent, resources, label + " Value", "100%", 36, TextAnchor.MiddleRight, center, new Vector2(150f, y + 50f), new Vector2(300f, 60f));
+            OnBackground(CreateText(parent, resources, label + " Label", label, 36, TextAnchor.MiddleLeft, center, new Vector2(-150f, y + 50f), new Vector2(300f, 60f)));
+            value = OnBackground(CreateText(parent, resources, label + " Value", "100%", 36, TextAnchor.MiddleRight, center, new Vector2(150f, y + 50f), new Vector2(300f, 60f)));
             var go = DefaultControls.CreateSlider(resources);
             go.name = label + " Slider";
             go.transform.SetParent(parent, false);
@@ -752,9 +750,10 @@ namespace MarkSlash.Editor
             var labelRect = (RectTransform)label.transform;
             labelRect.offsetMin = new Vector2(70f, 0f);
             labelRect.offsetMax = Vector2.zero;
+            OnBackground(label);
 
-            path = CreateText(row.transform, resources, "Path", "", 20, TextAnchor.UpperLeft,
-                new Vector2(0.5f, 1f), new Vector2(0f, -70f), new Vector2(600f, 90f));
+            path = OnBackground(CreateText(row.transform, resources, "Path", "", 20, TextAnchor.UpperLeft,
+                new Vector2(0.5f, 1f), new Vector2(0f, -70f), new Vector2(600f, 90f)));
             path.horizontalOverflow = HorizontalWrapMode.Wrap;
             row.SetActive(false);
             return row;
@@ -809,6 +808,17 @@ namespace MarkSlash.Editor
             text.alignment = alignment;
             text.raycastTarget = false;
             Place((RectTransform)go.transform, anchor, position, size);
+            return text;
+        }
+
+        // Text that sits straight on the background, not on a button or panel: the theme's text color
+        // with a thin outline, so it stays readable over the game and over a background picture.
+        static Text OnBackground(Text text)
+        {
+            var theme = AssetDatabase.LoadAssetAtPath<Theme>(ThemePath);
+            var outline = text.gameObject.AddComponent<Outline>();
+            outline.effectDistance = new Vector2(1.5f, -1.5f);
+            text.gameObject.AddComponent<ThemedText>().Apply(theme);
             return text;
         }
 
