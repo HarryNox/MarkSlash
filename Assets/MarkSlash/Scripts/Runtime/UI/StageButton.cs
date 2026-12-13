@@ -10,6 +10,8 @@ namespace MarkSlash.UI
         [SerializeField] Text label;
         [SerializeField] StarsView stars;
         [SerializeField] Image lockedMark;
+        [Tooltip("The lock shown on stages not reached yet, unless the theme has its own.")]
+        [SerializeField] Sprite defaultLock;
         [SerializeField, Range(0f, 1f)] float lockedLabelAlpha = 0.35f;
 
         public Button Button => button;
@@ -37,6 +39,8 @@ namespace MarkSlash.UI
             if (lockedMark != null)
             {
                 var sprite = theme != null ? theme.Get(ThemeSlot.StageLocked) : null;
+                if (sprite == null)
+                    sprite = defaultLock;
                 lockedMark.sprite = sprite;
                 lockedMark.enabled = !selectable && sprite != null;
             }

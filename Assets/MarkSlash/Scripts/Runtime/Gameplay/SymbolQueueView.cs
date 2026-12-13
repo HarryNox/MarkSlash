@@ -14,8 +14,21 @@ namespace MarkSlash.Gameplay
         [SerializeField] int maxUpcoming = 3;
 
         readonly List<SymbolGraphic> _upcoming = new List<SymbolGraphic>();
+        Color? _tint;
 
         public int VisibleUpcoming { get; private set; }
+
+        // The color of the symbols' glow (the enemy's color).
+        public void SetTint(Color color)
+        {
+            _tint = color;
+            if (next != null)
+                next.SetTint(color);
+            if (upcomingTemplate != null)
+                upcomingTemplate.SetTint(color);
+            foreach (var g in _upcoming)
+                g.SetTint(color);
+        }
 
         public void Show(IReadOnlyList<SymbolId> symbols, SymbolArt art)
         {
@@ -36,6 +49,8 @@ namespace MarkSlash.Gameplay
             {
                 var copy = Instantiate(upcomingTemplate, upcomingTemplate.transform.parent);
                 copy.name = $"Upcoming {_upcoming.Count + 1}";
+                if (_tint.HasValue)
+                    copy.SetTint(_tint.Value);
                 _upcoming.Add(copy);
             }
 

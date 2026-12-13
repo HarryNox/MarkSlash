@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using MarkSlash.Stages;
+using MarkSlash.Visuals;
 using UnityEngine;
 
 namespace MarkSlash.Gameplay
@@ -18,6 +19,8 @@ namespace MarkSlash.Gameplay
         [SerializeField] float staggerSquash = 0.15f;
         [Tooltip("Body tint while a rushing enemy winds up and charges.")]
         [SerializeField] Color rushTint = new Color(1f, 0.55f, 0.4f);
+        [Tooltip("Optional. Draws the enemy by kind; when set, it also shows the cues above.")]
+        [SerializeField] EnemyView view;
 
         readonly List<SymbolId> _remaining = new List<SymbolId>();
         SymbolArt _art;
@@ -49,6 +52,11 @@ namespace MarkSlash.Gameplay
         public bool IsStaggered => _approach.IsStalled;
 
         public SpriteRenderer Body => body;
+        public EnemyView View => view;
+        // How the enemy is drawn, from its kind, motion and number of symbols when it appeared.
+        public EnemyLook Look { get; private set; }
+        // From the hero toward the enemy.
+        public Vector3 Direction => _direction;
 
         // An armored enemy lost its outer plate and still stands. ArmorLeft is already updated.
         public event Action<Enemy> ArmorBroken;
@@ -72,6 +80,9 @@ namespace MarkSlash.Gameplay
             _direction = offset.sqrMagnitude > 1e-8f ? offset.normalized : Vector3.up;
             _approach = new Approach(kind == EnemyKind.Armored ? EnemyMotion.Steady : motion, speed, offset.magnitude);
             _art = art;
+            Look = NeonPalette.LookOf(Kind, _approach.Motion, _remaining.Count);
+            if (view != null)
+                view.Setup(this, Look, bodySprite != null);
             Refresh();
         }
 
@@ -103,6 +114,8 @@ namespace MarkSlash.Gameplay
                 Place(center);
             }
             Refresh();
+            if (view != null)
+                view.Flash();
             if (IsArmored)
                 ArmorBroken?.Invoke(this);
             return true;
@@ -120,10 +133,15 @@ namespace MarkSlash.Gameplay
             UpdateLook();
         }
 
-        // Placeholder cues: a rusher shakes while it winds up and is tinted until its charge ends,
+        // Without a view: a rusher shakes while it winds up and is tinted until its charge ends,
         // an armored enemy squashes while it staggers.
         void UpdateLook()
         {
+            if (view != null)
+            {
+                view.Tick();
+                return;
+            }
             if (body == null)
                 return;
             var t = body.transform;

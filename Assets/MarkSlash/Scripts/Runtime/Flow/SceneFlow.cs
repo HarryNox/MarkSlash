@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -20,12 +21,16 @@ namespace MarkSlash.Flow
 
         public static bool IsLoading { get; private set; }
 
+        // Just before the screen starts to fade out to another scene.
+        public static event Action Leaving;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void Init()
         {
             _pendingStage = null;
             _pendingPage = TitlePage.Main;
             IsLoading = false;
+            Leaving = null;
             SceneManager.sceneLoaded -= OnSceneLoaded;
             SceneManager.sceneLoaded += OnSceneLoaded;
         }
@@ -48,6 +53,14 @@ namespace MarkSlash.Flow
             return Load(TitleScene);
         }
 
+        // Forgets a scene change that has not happened yet (used when tests load scenes themselves).
+        internal static void Cancel()
+        {
+            if (IsLoading && ScreenFader.HasInstance)
+                ScreenFader.Instance.Cancel();
+            IsLoading = false;
+        }
+
         public static int? TakePendingStage()
         {
             var stage = _pendingStage;
@@ -62,11 +75,16 @@ namespace MarkSlash.Flow
             return page;
         }
 
+        // The screen fades out, the scene loads behind the cover, then fades back in.
         static bool Load(string scene)
         {
             IsLoading = true;
-            Time.timeScale = 1f;
-            SceneManager.LoadScene(scene);
+            Leaving?.Invoke();
+            ScreenFader.Instance.FadeOutThen(() =>
+            {
+                Time.timeScale = 1f;
+                SceneManager.LoadScene(scene);
+            });
             return true;
         }
     }

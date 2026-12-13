@@ -4,11 +4,17 @@ using UnityEngine.UI;
 
 namespace MarkSlash.UI
 {
-    // Without theme sprites, earned stars are solid black and missing ones a faint black.
+    // Earned stars are lit, missing ones an outline. The theme's star sprites replace the
+    // built-in ones; with only a filled sprite, missing stars are that sprite made faint.
     public class StarsView : MonoBehaviour
     {
         [SerializeField] Image[] stars;
         [SerializeField, Range(0f, 1f)] float emptyAlpha = 0.15f;
+        [Header("Built-in look")]
+        [SerializeField] Sprite filledSprite;
+        [SerializeField] Sprite emptySprite;
+        [SerializeField] Color filledColor = new Color(1f, 0.85f, 0.3f);
+        [SerializeField] Color emptyColor = new Color(0.66f, 0.7f, 0.86f, 0.5f);
 
         public int Shown { get; private set; }
         public Image[] Images => stars;
@@ -36,6 +42,11 @@ namespace MarkSlash.UI
                 {
                     image.sprite = filled;
                     image.color = new Color(1f, 1f, 1f, emptyAlpha);
+                }
+                else if (filledSprite != null)
+                {
+                    image.sprite = on ? filledSprite : (emptySprite != null ? emptySprite : filledSprite);
+                    image.color = on ? filledColor : emptyColor;
                 }
                 else
                 {

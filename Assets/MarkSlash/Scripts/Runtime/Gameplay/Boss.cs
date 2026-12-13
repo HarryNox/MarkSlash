@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using MarkSlash.Stages;
+using MarkSlash.Visuals;
 using UnityEngine;
 
 namespace MarkSlash.Gameplay
@@ -11,6 +12,7 @@ namespace MarkSlash.Gameplay
         [SerializeField] SymbolQueueView symbols;
         [SerializeField] float radius = 1.4f;
         [SerializeField] SpriteRenderer body;
+        [SerializeField] BossView view;
 
         readonly List<SymbolId> _remaining = new List<SymbolId>();
         SymbolArt _art;
@@ -28,6 +30,7 @@ namespace MarkSlash.Gameplay
         public IReadOnlyList<SymbolId> Remaining => _remaining;
 
         public SpriteRenderer Body => body;
+        public BossView View => view;
 
         public void Init(BossData data, SymbolArt art, Vector3 center, float distance, Sprite bodySprite = null)
         {
@@ -41,6 +44,8 @@ namespace MarkSlash.Gameplay
             Angle = data.angle;
             Distance = distance;
             Place(center);
+            if (view != null)
+                view.Setup(bodySprite != null);
             Refresh();
         }
 
@@ -58,6 +63,8 @@ namespace MarkSlash.Gameplay
             Distance = Mathf.Min(Distance + _knockback, Mathf.Max(Distance, arena.BossHoldDistance(Angle)));
             Place(center);
             Refresh();
+            if (view != null)
+                view.Flash();
             return true;
         }
 

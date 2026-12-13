@@ -1,0 +1,6 @@
+button 43
+button_primary 47
+cell 36
+panel 67
+slider_fill 14
+slider_track 14
