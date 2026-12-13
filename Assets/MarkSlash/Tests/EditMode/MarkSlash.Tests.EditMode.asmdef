@@ -3,6 +3,7 @@
     "rootNamespace": "MarkSlash.Tests",
     "references": [
         "MarkSlash.Runtime",
+        "MarkSlash.Editor",
         "MarkSlash.Tests.Shared",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"

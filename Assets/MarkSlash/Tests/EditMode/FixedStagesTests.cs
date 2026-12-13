@@ -1,0 +1,272 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using MarkSlash.Stages;
+using NUnit.Framework;
+using UnityEditor;
+
+namespace MarkSlash.Tests
+{
+    // Checks the stage assets shipped with the game (Data/Stages/Stage001-100).
+    public class FixedStagesTests
+    {
+        const string DatabasePath = "Assets/MarkSlash/Data/StageDatabase.asset";
+        const int StageCount = 100;
+
+        static readonly (SymbolId symbol, int stage)[] ExpectedIntro =
+        {
+            (SymbolId.Horizontal, 1),
+            (SymbolId.Vertical, 2),
+            (SymbolId.V, 4),
+            (SymbolId.Caret, 6),
+            (SymbolId.Circle, 9),
+            (SymbolId.Z, 13),
+            (SymbolId.Corner, 17),
+            (SymbolId.Triangle, 22),
+        };
+
+        StageDatabase _db;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _db = AssetDatabase.LoadAssetAtPath<StageDatabase>(DatabasePath);
+            Assert.IsNotNull(_db, DatabasePath);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            _db.ClearGenerated();
+        }
+
+        IEnumerable<(int number, StageContent content)> Stages()
+        {
+            for (int n = 1; n <= StageCount; n++)
+                yield return (n, _db.Get(n).ToContent());
+        }
+
+        static IEnumerable<SpawnEntry> AllEntries(StageContent content)
+        {
+            foreach (var s in content.Spawns)
+                yield return s;
+            if (content.HasBoss)
+            {
+                foreach (var s in content.Boss.summons)
+                    yield return s;
+            }
+        }
+
+        [Test]
+        public void HundredStagesExistInOrder()
+        {
+            Assert.AreEqual(StageCount, _db.Count);
+            Assert.IsNotNull(_db.Endless, "stages past 100 need difficulty settings");
+            for (int n = 1; n <= StageCount; n++)
+            {
+                var stage = _db.Get(n);
+                Assert.IsNotNull(stage, $"stage {n}");
+                Assert.AreEqual($"Stage{n:000}", stage.name);
+                Assert.IsTrue(AssetDatabase.Contains(stage), $"stage {n} is an asset");
+                Assert.IsFalse(_db.IsGenerated(n));
+            }
+        }
+
+        [Test]
+        public void EverySpawnIsWellFormed()
+        {
+            foreach (var (n, content) in Stages())
+            {
+                Assert.Greater(content.Spawns.Count, 0, $"stage {n}");
+                foreach (var s in AllEntries(content))
+                {
+                    Assert.Greater(s.SymbolCount, 0, $"stage {n}");
+                    Assert.GreaterOrEqual(s.time, 0f, $"stage {n}");
+                    Assert.That(s.angle, Is.InRange(0f, 360f), $"stage {n}");
+                    Assert.GreaterOrEqual(s.speed, 0.1f, $"stage {n}");
+                    for (int i = 1; i < s.symbols.Length; i++)
+                        Assert.AreNotEqual(s.symbols[i - 1], s.symbols[i], $"stage {n}: the same symbol twice in a row");
+                }
+            }
+        }
+
+        [Test]
+        public void BossOnEveryTenthStageOnly()
+        {
+            foreach (var (n, content) in Stages())
+            {
+                Assert.AreEqual(n % 10 == 0, content.HasBoss, $"stage {n}");
+                if (!content.HasBoss)
+                    continue;
+                Assert.GreaterOrEqual(content.Boss.Hp, 5, $"stage {n} boss hp");
+                Assert.Greater(content.Boss.summons.Count, 0, $"stage {n} boss calls minions");
+                Assert.Greater(content.Boss.speed, 0f);
+            }
+
+            int previousHp = 0;
+            for (int n = 10; n <= StageCount; n += 10)
+            {
+                int hp = _db.Get(n).Boss.Hp;
+                Assert.Greater(hp, previousHp, $"boss on stage {n} is tougher than the one before");
+                previousHp = hp;
+            }
+        }
+
+        [Test]
+        public void SymbolsAreIntroducedInOrder()
+        {
+            var firstSeen = new Dictionary<SymbolId, int>();
+            foreach (var (n, content) in Stages())
+            {
+                foreach (var symbol in content.UsedSymbols())
+                {
+                    if (!firstSeen.ContainsKey(symbol))
+                        firstSeen[symbol] = n;
+                }
+            }
+
+            foreach (var (symbol, stage) in ExpectedIntro)
+            {
+                Assert.IsTrue(firstSeen.ContainsKey(symbol), $"{symbol} never appears");
+                Assert.AreEqual(stage, firstSeen[symbol], $"{symbol} first appears on stage {firstSeen[symbol]}");
+            }
+
+            CollectionAssert.AreEquivalent(new[] { SymbolId.Horizontal }, _db.Get(1).UsedSymbols());
+            CollectionAssert.AreEquivalent(new[] { SymbolId.Horizontal, SymbolId.Vertical }, _db.Get(2).UsedSymbols());
+
+            for (int n = 1; n <= StageCount; n++)
+            {
+                var expected = ExpectedIntro.Where(e => e.stage == n).Select(e => e.symbol).ToList();
+                CollectionAssert.AreEqual(expected, _db.NewSymbolsIn(n), $"tutorials on stage {n}");
+                if (n % 10 == 0)
+                    CollectionAssert.IsEmpty(_db.NewSymbolsIn(n), "no new symbol on a boss stage");
+            }
+        }
+
+        [Test]
+        public void NewSymbolComesAloneAtFirst()
+        {
+            foreach (var (symbol, stage) in ExpectedIntro)
+            {
+                var spawns = _db.Get(stage).ToContent().Spawns;
+                CollectionAssert.AreEqual(new[] { symbol }, spawns[0].symbols, $"stage {stage} opens with a lone {symbol}");
+                Assert.GreaterOrEqual(spawns.Count(s => s.SymbolCount == 1 && s.FirstSymbol == symbol), 3, $"stage {stage} practises {symbol}");
+            }
+        }
+
+        [Test]
+        public void MultiSymbolEnemiesAppearAndGrow()
+        {
+            int MaxSymbols(int from, int to) => Enumerable.Range(from, to - from + 1)
+                .SelectMany(n => _db.Get(n).ToContent().Spawns).Max(s => s.SymbolCount);
+
+            Assert.AreEqual(1, MaxSymbols(1, 7), "stages 1-7 only have single-symbol enemies");
+            Assert.AreEqual(2, MaxSymbols(8, 39));
+            Assert.AreEqual(3, MaxSymbols(40, 100));
+            Assert.Greater(MultiRatio(91, 100), MultiRatio(11, 20));
+        }
+
+        float MultiRatio(int from, int to)
+        {
+            var spawns = Enumerable.Range(from, to - from + 1).SelectMany(n => _db.Get(n).ToContent().Spawns).ToList();
+            return spawns.Count(s => s.SymbolCount > 1) / (float)spawns.Count;
+        }
+
+        // The pass mark for "can be cleared": PlayerModel.Reference (one stroke every 1.0 s, 0.3 s
+        // to react once an enemy is on screen, no benefit from the slow-down while drawing, 9:16
+        // view) clears every stage without taking a single hit.
+        [Test]
+        public void EveryStageIsClearableByTheReferencePlayer()
+        {
+            var arena = Arena.Reference;
+            var report = new StringBuilder();
+            var failures = new List<string>();
+            foreach (var (n, content) in Stages())
+            {
+                var result = StageSimulator.Simulate(content, PlayerModel.Reference, arena);
+                report.AppendLine($"Stage {n,3}: {result}");
+                if (!result.Flawless)
+                    failures.Add($"stage {n}: {result}");
+            }
+            TestContext.WriteLine(report.ToString());
+            CollectionAssert.IsEmpty(failures);
+        }
+
+        // Independent of the simulation: every enemy is on screen long enough for its own strokes,
+        // plus one stroke the player may already be drawing, at the reference speed.
+        [Test]
+        public void EveryEnemyStaysOnScreenLongEnough()
+        {
+            var arena = Arena.Reference;
+            var player = PlayerModel.Reference;
+            foreach (var (n, content) in Stages())
+            {
+                foreach (var s in AllEntries(content))
+                {
+                    float onScreen = (arena.EdgeDistance(s.angle) - arena.EnemyContactDistance) / s.speed;
+                    float needed = (s.SymbolCount + 1) * player.strokeTime + player.reactionTime;
+                    Assert.GreaterOrEqual(onScreen, needed, $"stage {n}: enemy at {s.angle} deg, {s.SymbolCount} symbols, speed {s.speed}");
+                }
+                if (content.HasBoss)
+                {
+                    float hold = arena.BossHoldDistance(content.Boss.angle);
+                    float toContact = (hold - arena.BossContactDistance) / content.Boss.speed;
+                    Assert.GreaterOrEqual(toContact, 3f * player.strokeTime, $"stage {n}: boss reaches the hero too fast");
+                }
+            }
+        }
+
+        // No two enemies arrive at the same spot at the same time, which would hide one behind the other.
+        [Test]
+        public void EnemiesDoNotOverlapOnArrival()
+        {
+            var arena = Arena.Reference;
+            foreach (var (n, content) in Stages())
+            {
+                var arrivals = content.Spawns.Select(s => (s.angle, at: s.time + arena.SpawnDistance / s.speed)).ToList();
+                for (int i = 0; i < arrivals.Count; i++)
+                {
+                    for (int j = i + 1; j < arrivals.Count; j++)
+                    {
+                        float gap = UnityEngine.Mathf.Abs(UnityEngine.Mathf.DeltaAngle(arrivals[i].angle, arrivals[j].angle));
+                        if (gap < 20f)
+                            Assert.Greater(UnityEngine.Mathf.Abs(arrivals[i].at - arrivals[j].at), 1f, $"stage {n}: enemies {i} and {j} overlap");
+                    }
+                }
+            }
+        }
+
+        // Difficulty is measured as the slowest stroke time that still clears the stage without a
+        // hit. It must fall from one block of ten stages to the next (a little give is allowed).
+        [Test]
+        public void DifficultyRisesAcrossTheHundredStages()
+        {
+            var arena = Arena.Reference;
+            var slowest = new float[StageCount + 1];
+            var report = new StringBuilder();
+            foreach (var (n, content) in Stages())
+            {
+                slowest[n] = StageSimulator.SlowestFlawlessStrokeTime(content, PlayerModel.Reference.reactionTime, arena);
+                report.AppendLine($"Stage {n,3}: slowest flawless stroke {slowest[n]:0.00}s");
+            }
+
+            var blocks = new List<float>();
+            for (int b = 0; b < 10; b++)
+                blocks.Add(Enumerable.Range(b * 10 + 1, 10).Average(n => slowest[n]));
+            report.AppendLine("Blocks of ten: " + string.Join(", ", blocks.Select(v => v.ToString("0.00"))));
+            TestContext.WriteLine(report.ToString());
+
+            for (int b = 1; b < blocks.Count; b++)
+                Assert.LessOrEqual(blocks[b], blocks[b - 1] * 1.03f, $"stages {b * 10 + 1}-{b * 10 + 10} are easier than the ten before");
+            Assert.Less(blocks[9], blocks[0] * 0.5f, "the last ten stages are much harder than the first ten");
+            Assert.Less(blocks[9], blocks[4], "the last ten stages are harder than the middle");
+
+            // Early stages forgive a slow player; late stages do not.
+            var beginner = new PlayerModel(1.6f, 0.4f);
+            for (int n = 1; n <= 10; n++)
+                Assert.IsTrue(StageSimulator.Simulate(_db.Get(n).ToContent(), beginner, arena).Flawless, $"stage {n} with {beginner}");
+            int lateFailures = Enumerable.Range(91, 10).Count(n => !StageSimulator.Simulate(_db.Get(n).ToContent(), beginner, arena).cleared);
+            Assert.GreaterOrEqual(lateFailures, 8, "stages 91-100 should defeat a beginner");
+        }
+    }
+}

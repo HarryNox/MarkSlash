@@ -1,0 +1,289 @@
+using System.Collections.Generic;
+using System.Linq;
+using MarkSlash.Stages;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+
+namespace MarkSlash.Tests
+{
+    public class StageGenerationTests
+    {
+        const string DatabasePath = "Assets/MarkSlash/Data/StageDatabase.asset";
+
+        static readonly int[] EndlessSamples = { 101, 102, 109, 110, 150, 999, 1000, 1001, 12345, 1000000, int.MaxValue };
+
+        readonly List<Object> _created = new List<Object>();
+
+        [TearDown]
+        public void TearDown()
+        {
+            foreach (var o in _created)
+                Object.DestroyImmediate(o);
+            _created.Clear();
+        }
+
+        DifficultySettings NewSettings()
+        {
+            var settings = ScriptableObject.CreateInstance<DifficultySettings>();
+            _created.Add(settings);
+            return settings;
+        }
+
+        static StageContent Endless(int stage) => StageGenerator.Generate(DifficultyModel.EvaluateDefault(stage));
+
+        [Test]
+        public void SameStageNumberGivesTheSameStage()
+        {
+            foreach (int n in EndlessSamples)
+            {
+                string a = Endless(n).Fingerprint();
+                string b = Endless(n).Fingerprint();
+                Assert.AreEqual(a, b, $"stage {n}");
+            }
+        }
+
+        [Test]
+        public void DifferentStageNumbersGiveDifferentStages()
+        {
+            var fingerprints = EndlessSamples.Select(n => Endless(n).Fingerprint()).ToList();
+            CollectionAssert.AllItemsAreUnique(fingerprints);
+
+            var a = Endless(101);
+            var b = Endless(150);
+            CollectionAssert.AreNotEqual(a.Spawns.Select(s => s.angle).ToList(), b.Spawns.Select(s => s.angle).ToList());
+        }
+
+        [Test]
+        public void EndlessStagesAreClearableByTheReferencePlayer()
+        {
+            var arena = Arena.Reference;
+            var numbers = Enumerable.Range(101, 30).Concat(EndlessSamples).Distinct();
+            foreach (int n in numbers)
+            {
+                var content = Endless(n);
+                var result = StageSimulator.Simulate(content, PlayerModel.Reference, arena);
+                TestContext.WriteLine($"Stage {n}: {content.Spawns.Count} spawns, boss {content.HasBoss}, {result}");
+                Assert.IsTrue(result.Flawless, $"stage {n}: {result}");
+                Assert.AreEqual(DifficultyModel.IsBossStage(n), content.HasBoss, $"stage {n}");
+                Assert.Less(result.duration, 300f, $"stage {n} takes too long");
+            }
+        }
+
+        [Test]
+        public void EndlessDifficultyGrowsSlowlyFromStage100()
+        {
+            var at100 = DifficultyModel.EvaluateDefault(100);
+            var at101 = DifficultyModel.EvaluateDefault(101);
+            Assert.LessOrEqual(at101.speed - at100.speed, 0.01f);
+            Assert.LessOrEqual(at101.enemyCount - DifficultyModel.EvaluateDefault(99).enemyCount, 2);
+
+            var previous = DifficultyModel.EvaluateDefault(101);
+            for (int n = 111; n <= 1001; n += 10)
+            {
+                var p = DifficultyModel.EvaluateDefault(n);
+                Assert.GreaterOrEqual(p.speed, previous.speed, $"stage {n}");
+                Assert.GreaterOrEqual(p.enemyCount, previous.enemyCount, $"stage {n}");
+                Assert.LessOrEqual(p.groupInterval, previous.groupInterval + 1e-4f, $"stage {n}");
+                Assert.GreaterOrEqual(p.multiSymbolRatio, previous.multiSymbolRatio, $"stage {n}");
+                Assert.LessOrEqual(p.strokeBudget, previous.strokeBudget + 1e-4f, $"stage {n}");
+                previous = p;
+            }
+        }
+
+        [Test]
+        public void EndlessDifficultyHasACeiling()
+        {
+            var rules = new EndlessRules();
+            var far = new[] { 5001, 100001, 2000000001 }.Select(DifficultyModel.EvaluateDefault).ToList();
+            foreach (var p in far)
+            {
+                Assert.AreEqual(far[0].enemyCount, p.enemyCount);
+                Assert.AreEqual(far[0].speed, p.speed);
+                Assert.AreEqual(far[0].groupInterval, p.groupInterval);
+                Assert.AreEqual(far[0].multiSymbolRatio, p.multiSymbolRatio);
+                Assert.AreEqual(far[0].maxSymbolsPerEnemy, p.maxSymbolsPerEnemy);
+                Assert.AreEqual(far[0].strokeBudget, p.strokeBudget);
+
+                Assert.LessOrEqual(p.speed, rules.speedMax);
+                Assert.LessOrEqual(p.enemyCount, Mathf.RoundToInt(rules.enemyCountMax * (1f + DifficultyModel.DefaultDecadeSwing)));
+                Assert.GreaterOrEqual(p.groupInterval, rules.groupIntervalMin / (1f + DifficultyModel.DefaultDecadeSwing) - 1e-4f);
+                Assert.LessOrEqual(p.multiSymbolRatio, rules.multiSymbolRatioMax);
+                Assert.LessOrEqual(p.maxSymbolsPerEnemy, (int)rules.maxSymbolsPerEnemyMax);
+                Assert.GreaterOrEqual(p.strokeBudget, PlayerModel.GeneratorTarget.strokeTime);
+                CollectionAssert.IsEmpty(p.newSymbols);
+                Assert.AreEqual(8, p.symbols.Length);
+            }
+
+            var boss = new[] { 5000, 100000, 2000000000 }.Select(DifficultyModel.EvaluateDefault).ToList();
+            foreach (var p in boss)
+            {
+                Assert.IsTrue(p.boss);
+                Assert.AreEqual(Mathf.RoundToInt(rules.bossHpMax), p.bossHp);
+                Assert.LessOrEqual(p.bossSpeed, rules.bossSpeedMax);
+                Assert.GreaterOrEqual(p.summonCycle, rules.summonCycleMin);
+                Assert.LessOrEqual(p.summonCount, Mathf.RoundToInt(rules.summonCountMax));
+            }
+        }
+
+        [Test]
+        public void DatabaseGeneratesStagesPastItsList()
+        {
+            var db = AssetDatabase.LoadAssetAtPath<StageDatabase>(DatabasePath);
+            try
+            {
+                Assert.IsTrue(db.Has(101));
+                Assert.IsTrue(db.Has(1000));
+                Assert.IsTrue(db.IsGenerated(101));
+                var stage = db.Get(101);
+                Assert.IsNotNull(stage);
+                Assert.IsFalse(AssetDatabase.Contains(stage), "generated stages are not saved");
+                Assert.AreSame(stage, db.Get(101), "cached while in use");
+
+                string expected = StageGenerator.Generate(db.Endless.Evaluate(101)).Fingerprint();
+                Assert.AreEqual(expected, stage.ToContent().Fingerprint());
+                CollectionAssert.IsEmpty(db.NewSymbolsIn(101));
+                CollectionAssert.IsEmpty(db.NewSymbolsIn(1000));
+                Assert.IsTrue(db.Get(110).HasBoss);
+                Assert.IsTrue(db.Get(1000).HasBoss);
+                Assert.IsFalse(db.Get(1001).HasBoss);
+            }
+            finally
+            {
+                db.ClearGenerated();
+            }
+        }
+
+        [Test]
+        public void DatabaseWithoutSettingsEndsAtItsLastStage()
+        {
+            var stage = ScriptableObject.CreateInstance<StageData>();
+            var db = ScriptableObject.CreateInstance<StageDatabase>();
+            _created.Add(stage);
+            _created.Add(db);
+            db.SetStages(new[] { stage });
+            Assert.IsTrue(db.Has(1));
+            Assert.IsFalse(db.Has(2));
+            Assert.IsNull(db.Get(2));
+        }
+
+        // The settings asset stores the default curves as AnimationCurves; they must evaluate to
+        // the same values as the plain tables the model is defined with.
+        [Test]
+        public void SettingsCurvesMatchTheModelDefaults()
+        {
+            var settings = NewSettings();
+            for (int n = 1; n <= 130; n++)
+            {
+                var a = settings.Evaluate(n);
+                var b = DifficultyModel.EvaluateDefault(n);
+                Assert.AreEqual(b.enemyCount, a.enemyCount, $"stage {n}");
+                Assert.AreEqual(b.speed, a.speed, 1e-3f, $"stage {n}");
+                Assert.AreEqual(b.groupInterval, a.groupInterval, 1e-3f, $"stage {n}");
+                Assert.AreEqual(b.maxGroupSize, a.maxGroupSize, $"stage {n}");
+                Assert.AreEqual(b.multiSymbolRatio, a.multiSymbolRatio, 1e-3f, $"stage {n}");
+                Assert.AreEqual(b.maxSymbolsPerEnemy, a.maxSymbolsPerEnemy, $"stage {n}");
+                Assert.AreEqual(b.strokeBudget, a.strokeBudget, 1e-3f, $"stage {n}");
+                Assert.AreEqual(b.bossHp, a.bossHp, $"stage {n}");
+                CollectionAssert.AreEqual(b.symbols, a.symbols, $"stage {n}");
+            }
+        }
+
+        [Test]
+        public void CurvesNeverGetEasierOverStages1To100()
+        {
+            foreach (DifficultyCurve curve in System.Enum.GetValues(typeof(DifficultyCurve)))
+            {
+                bool falling = curve == DifficultyCurve.GroupInterval || curve == DifficultyCurve.SummonCycle || curve == DifficultyCurve.StrokeBudget;
+                float previous = DifficultyModel.EvaluateDefault(curve, 1);
+                for (int n = 2; n <= 100; n++)
+                {
+                    float v = DifficultyModel.EvaluateDefault(curve, n);
+                    if (falling)
+                        Assert.LessOrEqual(v, previous, $"{curve} at stage {n}");
+                    else
+                        Assert.GreaterOrEqual(v, previous, $"{curve} at stage {n}");
+                    previous = v;
+                }
+            }
+        }
+
+        [Test]
+        public void RandomIsRepeatableAndSpread()
+        {
+            var a = StageRandom.ForStage(42, 0);
+            var b = StageRandom.ForStage(42, 0);
+            var c = StageRandom.ForStage(43, 0);
+            var buckets = new int[10];
+            bool differs = false;
+            for (int i = 0; i < 10000; i++)
+            {
+                float x = a.Value();
+                Assert.AreEqual(x, b.Value());
+                differs |= x != c.Value();
+                Assert.That(x, Is.InRange(0f, 0.9999999f));
+                buckets[(int)(x * 10)]++;
+            }
+            Assert.IsTrue(differs);
+            foreach (int count in buckets)
+                Assert.That(count, Is.InRange(900, 1100));
+        }
+
+        [Test]
+        public void SimulatorDetectsAnUnfairStage()
+        {
+            // Four different symbols arriving together from four sides cannot all be drawn in time.
+            var spawns = new[]
+            {
+                new SpawnEntry(0f, SymbolId.V, 0f, 3f),
+                new SpawnEntry(0f, SymbolId.Z, 90f, 3f),
+                new SpawnEntry(0f, SymbolId.Circle, 180f, 3f),
+                new SpawnEntry(0f, SymbolId.Caret, 270f, 3f),
+            };
+            var result = StageSimulator.Simulate(new StageContent(spawns, null), PlayerModel.Reference, Arena.Reference);
+            Assert.IsFalse(result.Flawless);
+            Assert.Greater(result.hits, 0);
+
+            // The same four, one symbol each and well apart, are easy.
+            var spaced = spawns.Select((s, i) => new SpawnEntry(i * 4f, s.symbols, s.angle, 1f));
+            Assert.IsTrue(StageSimulator.Simulate(new StageContent(spaced, null), PlayerModel.Reference, Arena.Reference).Flawless);
+        }
+
+        [Test]
+        public void SimulatorShareOneStrokeAcrossMatchingEnemies()
+        {
+            var spawns = new[]
+            {
+                new SpawnEntry(0f, new[] { SymbolId.V, SymbolId.Z }, 0f, 1f),
+                new SpawnEntry(0f, new[] { SymbolId.V, SymbolId.Circle }, 180f, 1f),
+            };
+            var result = StageSimulator.Simulate(new StageContent(spawns, null), PlayerModel.Reference, Arena.Reference);
+            Assert.IsTrue(result.Flawless);
+            Assert.AreEqual(3, result.strokes, "one V for both, then Z and Circle");
+        }
+
+        [Test]
+        public void SimulatedBossIsPushedBackAndDefeated()
+        {
+            var boss = new BossData
+            {
+                enabled = true,
+                appearTime = 0f,
+                symbols = new List<SymbolId> { SymbolId.V, SymbolId.Z, SymbolId.Circle, SymbolId.V },
+                speed = 0.4f,
+                knockback = 1f,
+                summonCycle = 5f,
+                summons = new List<SpawnEntry> { new SpawnEntry(2f, SymbolId.Horizontal, 90f, 1f) },
+            };
+            var content = new StageContent(new SpawnEntry[0], boss);
+            var result = StageSimulator.Simulate(content, PlayerModel.Reference, Arena.Reference);
+            Assert.IsTrue(result.Flawless, result.ToString());
+
+            // A boss that charges faster than anyone can draw wins.
+            boss.speed = 6f;
+            boss.symbols = Enumerable.Repeat(SymbolId.V, 1).Concat(Enumerable.Range(0, 30).Select(i => i % 2 == 0 ? SymbolId.Z : SymbolId.V)).ToList();
+            var lost = StageSimulator.Simulate(new StageContent(new SpawnEntry[0], boss), PlayerModel.Reference, Arena.Reference);
+            Assert.IsFalse(lost.cleared);
+        }
+    }
+}

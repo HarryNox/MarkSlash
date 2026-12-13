@@ -47,6 +47,45 @@ namespace MarkSlash.Tests
         }
 
         [Test]
+        public void NewSymbolsCountEverySymbolOfEnemiesAndTheBossInTimeOrder()
+        {
+            var first = ScriptableObject.CreateInstance<StageData>();
+            first.SetSpawns(new[] { new SpawnEntry(0f, new[] { SymbolId.Horizontal, SymbolId.V }, 0f, 1f) });
+            var second = ScriptableObject.CreateInstance<StageData>();
+            second.SetSpawns(new[]
+            {
+                new SpawnEntry(5f, SymbolId.Z, 0f, 1f),
+                new SpawnEntry(0f, SymbolId.V, 0f, 1f),
+            });
+            second.SetBoss(new BossData
+            {
+                enabled = true,
+                appearTime = 1f,
+                symbols = new List<SymbolId> { SymbolId.Circle, SymbolId.Horizontal },
+                summons = new List<SpawnEntry> { new SpawnEntry(1f, SymbolId.Triangle, 90f, 1f) },
+            });
+            _created.Add(first);
+            _created.Add(second);
+            var db = ScriptableObject.CreateInstance<StageDatabase>();
+            _created.Add(db);
+            db.SetStages(new[] { first, second });
+
+            CollectionAssert.AreEqual(new[] { SymbolId.Horizontal, SymbolId.V }, db.NewSymbolsIn(1));
+            CollectionAssert.AreEqual(new[] { SymbolId.Circle, SymbolId.Triangle, SymbolId.Z }, db.NewSymbolsIn(2));
+            CollectionAssert.AreEquivalent(new[] { SymbolId.V, SymbolId.Z, SymbolId.Circle, SymbolId.Horizontal, SymbolId.Triangle }, second.UsedSymbols());
+        }
+
+        [Test]
+        public void DisabledBossIsIgnored()
+        {
+            var stage = ScriptableObject.CreateInstance<StageData>();
+            _created.Add(stage);
+            stage.SetBoss(new BossData { enabled = false, symbols = new List<SymbolId> { SymbolId.Z } });
+            Assert.IsFalse(stage.HasBoss);
+            CollectionAssert.IsEmpty(stage.UsedSymbols());
+        }
+
+        [Test]
         public void StageNumbersStartAtOne()
         {
             var db = ScriptableObject.CreateInstance<StageDatabase>();
@@ -71,7 +110,7 @@ namespace MarkSlash.Tests
                 new SpawnEntry(3f, SymbolId.Z, 0f, 1f),
                 new SpawnEntry(1f, SymbolId.V, 0f, 1f),
             });
-            Assert.AreEqual(SymbolId.V, stage.Spawns[0].symbol);
+            Assert.AreEqual(SymbolId.V, stage.Spawns[0].FirstSymbol);
             Assert.AreEqual(3f, stage.Duration);
         }
     }
