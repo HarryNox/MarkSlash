@@ -1,10 +1,15 @@
 using System.Collections.Generic;
+using MarkSlash.Audio;
+using MarkSlash.Effects;
+using MarkSlash.Flow;
 using MarkSlash.Input;
+using MarkSlash.Progress;
 using MarkSlash.Recognition;
+using MarkSlash.Scoring;
 using MarkSlash.Stages;
+using MarkSlash.Theming;
 using MarkSlash.UI;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 namespace MarkSlash.Gameplay
 {
@@ -21,7 +26,7 @@ namespace MarkSlash.Gameplay
     {
         [Header("Data")]
         [SerializeField] StageDatabase stageDatabase;
-        [SerializeField] SymbolArt symbolArt;
+        [Tooltip("Stage played when the scene is opened directly rather than from the title screen.")]
         [SerializeField] int startStage = 1;
 
         [Header("Scene")]
@@ -34,6 +39,9 @@ namespace MarkSlash.Gameplay
         [SerializeField] MissMarker missMarker;
         [SerializeField] SymbolGraphic tutorialGuide;
         [SerializeField] GameHud hud;
+        [SerializeField] ThemeApplier themeApplier;
+        [SerializeField] SoundPlayer sound;
+        [SerializeField] EffectPlayer effects;
 
         [Header("Rules")]
         [SerializeField] int maxHp = 3;
@@ -42,6 +50,7 @@ namespace MarkSlash.Gameplay
         [SerializeField] float spawnMargin = 1f;
         [Tooltip("Strokes shorter than this fraction of the view height are treated as taps.")]
         [SerializeField] float minStrokeLength = 0.05f;
+        [SerializeField] ScoreRules scoreRules = new ScoreRules();
 
         public GameState State { get; private set; }
         public int StageNumber { get; private set; }
@@ -57,6 +66,15 @@ namespace MarkSlash.Gameplay
         public Boss CurrentBoss => _boss;
         public bool BossDefeated => _bossDefeated;
         public float StageTime => _stageTime;
+        public ScoreKeeper Score => _score;
+        public ClearRecord LastClear { get; private set; }
+        public Theme Theme => themeApplier != null ? themeApplier.Theme : null;
+        public ThemeApplier ThemeApplier => themeApplier;
+        public SoundPlayer Sound => sound;
+        public EffectPlayer Effects => effects;
+        public Hero Hero => hero;
+        SymbolArt Art => Theme != null ? Theme.SymbolArt : null;
+        PlayerProgress Progress => PlayerProgress.Current;
 
         public Arena Arena
         {
@@ -78,8 +96,8 @@ namespace MarkSlash.Gameplay
 
         readonly List<Enemy> _enemies = new List<Enemy>();
         readonly Queue<SymbolId> _tutorialQueue = new Queue<SymbolId>();
-        readonly HashSet<SymbolId> _tutorialsShown = new HashSet<SymbolId>();
         UnistrokeRecognizer _recognizer;
+        ScoreKeeper _score;
         StageContent _stage;
         Boss _boss;
         bool _bossDefeated;
@@ -93,10 +111,12 @@ namespace MarkSlash.Gameplay
         void Awake()
         {
             _recognizer = UnistrokeRecognizer.CreateDefault();
+            _score = new ScoreKeeper(scoreRules);
         }
 
         void OnEnable()
         {
+            strokeInput.StrokeBegan += OnStrokeBegan;
             strokeInput.StrokeEnded += OnStrokeEnded;
             if (hud != null)
             {
@@ -104,12 +124,13 @@ namespace MarkSlash.Gameplay
                 hud.ResumeClicked += Resume;
                 hud.RetryClicked += Retry;
                 hud.NextClicked += NextStage;
-                hud.QuitClicked += Quit;
+                hud.StagesClicked += GoToStageSelect;
             }
         }
 
         void OnDisable()
         {
+            strokeInput.StrokeBegan -= OnStrokeBegan;
             strokeInput.StrokeEnded -= OnStrokeEnded;
             if (hud != null)
             {
@@ -117,20 +138,23 @@ namespace MarkSlash.Gameplay
                 hud.ResumeClicked -= Resume;
                 hud.RetryClicked -= Retry;
                 hud.NextClicked -= NextStage;
-                hud.QuitClicked -= Quit;
+                hud.StagesClicked -= GoToStageSelect;
             }
             Time.timeScale = 1f;
         }
 
         void Start()
         {
-            LoadStage(startStage);
+            var requested = SceneFlow.TakePendingStage();
+            int stage = requested ?? startStage;
+            if (requested.HasValue && !Progress.IsUnlocked(stage))
+                stage = Progress.UnlockedThrough;
+            LoadStage(stage);
         }
 
         public void SetStageDatabase(StageDatabase database)
         {
             stageDatabase = database;
-            _tutorialsShown.Clear();
         }
 
         public void LoadStage(int stageNumber)
@@ -149,14 +173,22 @@ namespace MarkSlash.Gameplay
             _invulnerableUntil = 0f;
             Hp = maxHp;
             MissCount = 0;
+            LastClear = default;
+            _score.Reset();
             hero.SetBlinking(false, 0f);
+            if (effects != null)
+                effects.Clear();
+            if (Progress.NoteReached(stageNumber))
+                Progress.Save();
 
             hud.SetStage(stageNumber);
             hud.SetHp(Hp, maxHp);
             hud.HideBoss();
             hud.ShowGameOver(false);
-            hud.ShowClear(false, false);
+            hud.HideClear();
             hud.ShowPause(false);
+            hud.SetScore(0);
+            hud.SetCombo(0);
             hud.SetPauseButtonVisible(true);
             strokeInput.AcceptInput = true;
 
@@ -165,11 +197,13 @@ namespace MarkSlash.Gameplay
             {
                 foreach (var symbol in stageDatabase.NewSymbolsIn(stageNumber))
                 {
-                    if (!_tutorialsShown.Contains(symbol))
+                    if (!Progress.HasSeenTutorial(symbol))
                         _tutorialQueue.Enqueue(symbol);
                 }
             }
             AdvanceTutorial();
+            if (sound != null)
+                sound.PlayMusic(MusicCue.Stage);
         }
 
         public void Retry() => LoadStage(StageNumber);
@@ -189,6 +223,8 @@ namespace MarkSlash.Gameplay
             Time.timeScale = 0f;
             strokeInput.AcceptInput = false;
             hud.ShowPause(true);
+            if (sound != null)
+                sound.PauseMusic(true);
         }
 
         public void Resume()
@@ -199,27 +235,37 @@ namespace MarkSlash.Gameplay
             Time.timeScale = 1f;
             strokeInput.AcceptInput = true;
             hud.ShowPause(false);
+            if (sound != null)
+                sound.PauseMusic(false);
         }
 
-        void Quit()
+        public void GoToStageSelect() => SceneFlow.LoadTitle(TitlePage.StageSelect);
+
+        // Back pauses during play, resumes when paused, and leaves the result screens.
+        public void Back()
         {
-#if UNITY_EDITOR
-            UnityEditor.EditorApplication.isPlaying = false;
-#else
-            Application.Quit();
-#endif
+            if (SceneFlow.IsLoading)
+                return;
+            switch (State)
+            {
+                case GameState.Playing:
+                case GameState.Tutorial:
+                    Pause();
+                    break;
+                case GameState.Paused:
+                    Resume();
+                    break;
+                case GameState.Cleared:
+                case GameState.GameOver:
+                    GoToStageSelect();
+                    break;
+            }
         }
 
         void Update()
         {
-            var keyboard = Keyboard.current;
-            if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
-            {
-                if (State == GameState.Paused)
-                    Resume();
-                else
-                    Pause();
-            }
+            if (BackInput.WasPressed())
+                Back();
 
             if (State != GameState.Playing)
                 return;
@@ -231,6 +277,8 @@ namespace MarkSlash.Gameplay
             MoveEnemies(dt);
             ResolveHits();
             hero.SetBlinking(IsInvulnerable, Time.time);
+
+            hud.SetCombo(_score.ComboAt(Time.time));
 
             if (State == GameState.Playing && IsStageFinished())
                 Clear();
@@ -262,7 +310,7 @@ namespace MarkSlash.Gameplay
         public Enemy SpawnAt(IReadOnlyList<SymbolId> symbols, Vector3 position, float speed)
         {
             var enemy = Instantiate(enemyPrefab, position, Quaternion.identity, enemyRoot);
-            enemy.Init(symbols, speed, symbolArt);
+            enemy.Init(symbols, speed, Art, Theme != null ? Theme.Get(ThemeSlot.Enemy) : null);
             _enemies.Add(enemy);
             return enemy;
         }
@@ -280,10 +328,12 @@ namespace MarkSlash.Gameplay
                 if (_stageTime < data.appearTime)
                     return;
                 _boss = Instantiate(bossPrefab, enemyRoot);
-                _boss.Init(data, symbolArt, center, arena.BossSpawnDistance);
+                _boss.Init(data, Art, center, arena.BossSpawnDistance, Theme != null ? Theme.Get(ThemeSlot.Boss) : null);
                 _cycleStart = data.appearTime;
                 _summonIndex = 0;
                 hud.SetBoss(_boss.Hp, _boss.MaxHp);
+                if (sound != null)
+                    sound.PlayMusic(MusicCue.Boss);
             }
 
             var summons = data.summons;
@@ -335,6 +385,10 @@ namespace MarkSlash.Gameplay
                 Hp--;
                 _invulnerableUntil = Time.time + invulnerableDuration;
                 hud.SetHp(Hp, maxHp);
+                _score.BreakCombo();
+                hud.SetCombo(0);
+                PlaySound(SoundCue.Damage);
+                SpawnEffect(EffectCue.Damage, center);
             }
 
             if (Hp <= 0)
@@ -356,7 +410,11 @@ namespace MarkSlash.Gameplay
             strokeInput.AcceptInput = false;
             hero.SetBlinking(false, 0f);
             hud.SetPauseButtonVisible(false);
+            hud.SetCombo(0);
             hud.ShowGameOver(true);
+            if (sound != null)
+                sound.StopMusic();
+            PlaySound(SoundCue.GameOver);
         }
 
         void Clear()
@@ -365,7 +423,19 @@ namespace MarkSlash.Gameplay
             strokeInput.AcceptInput = false;
             hero.SetBlinking(false, 0f);
             hud.SetPauseButtonVisible(false);
-            hud.ShowClear(true, stageDatabase != null && stageDatabase.Has(StageNumber + 1));
+            hud.SetCombo(0);
+
+            int stars = StarRating.ForClear(Hp, maxHp);
+            _score.AddClearBonus(Hp);
+            LastClear = Progress.RecordClear(StageNumber, stars, _score.Score);
+            Progress.Save();
+
+            hud.SetScore(_score.Score);
+            hud.ShowClear(LastClear, _score.MaxCombo, stageDatabase != null && stageDatabase.Has(StageNumber + 1), Theme);
+            if (sound != null)
+                sound.StopMusic();
+            PlaySound(SoundCue.StageClear);
+            SpawnEffect(EffectCue.StageClear, hero.transform.position);
         }
 
         void AdvanceTutorial()
@@ -374,7 +444,7 @@ namespace MarkSlash.Gameplay
             {
                 State = GameState.Tutorial;
                 tutorialGuide.gameObject.SetActive(true);
-                tutorialGuide.Show(_tutorialQueue.Peek(), symbolArt);
+                tutorialGuide.Show(_tutorialQueue.Peek(), Art);
                 hud.ShowTutorial(true);
                 return;
             }
@@ -382,6 +452,12 @@ namespace MarkSlash.Gameplay
             tutorialGuide.gameObject.SetActive(false);
             hud.ShowTutorial(false);
             State = GameState.Playing;
+        }
+
+        void OnStrokeBegan()
+        {
+            if (State == GameState.Playing || State == GameState.Tutorial)
+                PlaySound(SoundCue.StrokeStart);
         }
 
         void OnStrokeEnded(IReadOnlyList<Vector2> points)
@@ -393,13 +469,15 @@ namespace MarkSlash.Gameplay
 
             var result = _recognizer.Recognize(points);
             LastRecognition = result;
+            PlaySound(result.Success ? SoundCue.RecognizeSuccess : SoundCue.RecognizeFail);
 
             if (State == GameState.Tutorial)
             {
                 var expected = _tutorialQueue.Peek();
                 if (result.Success && result.Symbol == expected)
                 {
-                    _tutorialsShown.Add(_tutorialQueue.Dequeue());
+                    if (Progress.MarkTutorialSeen(_tutorialQueue.Dequeue()))
+                        Progress.Save();
                     AdvanceTutorial();
                 }
                 else
@@ -421,18 +499,61 @@ namespace MarkSlash.Gameplay
         // One stroke clears the next symbol of every enemy whose next symbol it is, and of the boss.
         void Strike(SymbolId symbol)
         {
+            int defeatedCount = 0;
+            int symbolsCleared = 0;
             for (int i = _enemies.Count - 1; i >= 0; i--)
             {
-                if (_enemies[i].Strike(symbol, out bool defeated) && defeated)
+                var enemy = _enemies[i];
+                if (!enemy.Strike(symbol, out bool defeated))
+                    continue;
+                if (defeated)
+                {
+                    defeatedCount++;
+                    SpawnEffect(EffectCue.EnemyDefeat, enemy.transform.position);
                     RemoveEnemyAt(i);
+                }
+                else
+                {
+                    symbolsCleared++;
+                    SpawnEffect(EffectCue.SymbolClear, enemy.transform.position);
+                }
             }
 
+            int bossHits = 0;
+            bool bossDefeated = false;
             if (_boss != null && _boss.Strike(symbol, hero.transform.position, Arena))
             {
+                bossHits = 1;
                 hud.SetBoss(_boss.Hp, _boss.MaxHp);
+                SpawnEffect(_boss.Hp == 0 ? EffectCue.BossDefeat : EffectCue.BossHit, _boss.transform.position);
                 if (_boss.Hp == 0)
+                {
+                    bossDefeated = true;
                     DefeatBoss();
+                }
             }
+
+            var stroke = _score.AddStroke(Time.time, defeatedCount, symbolsCleared, bossHits, bossDefeated);
+            hud.SetScore(_score.Score);
+            hud.SetCombo(_score.ComboAt(Time.time));
+            if (defeatedCount > 0)
+                PlaySound(SoundCue.EnemyDefeat);
+            if (stroke.ComboRaised)
+                PlaySound(SoundCue.Combo);
+            if (bossDefeated)
+                PlaySound(SoundCue.BossDefeat);
+        }
+
+        void PlaySound(SoundCue cue)
+        {
+            if (sound != null)
+                sound.Play(cue);
+        }
+
+        void SpawnEffect(EffectCue cue, Vector3 position)
+        {
+            if (effects != null)
+                effects.Spawn(cue, position);
         }
 
         void DefeatBoss()

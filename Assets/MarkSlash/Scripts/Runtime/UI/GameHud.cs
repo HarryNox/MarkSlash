@@ -1,4 +1,6 @@
 using System;
+using MarkSlash.Progress;
+using MarkSlash.Theming;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -8,6 +10,8 @@ namespace MarkSlash.UI
     {
         [SerializeField] Text stageLabel;
         [SerializeField] Text hpLabel;
+        [SerializeField] Text scoreLabel;
+        [SerializeField] Text comboLabel;
         [SerializeField] Text bossLabel;
         [SerializeField] GameObject tutorialPanel;
         [SerializeField] GameObject gameOverPanel;
@@ -15,30 +19,37 @@ namespace MarkSlash.UI
         [SerializeField] GameObject pausePanel;
         [SerializeField] Button pauseButton;
         [SerializeField] Button retryButton;
+        [SerializeField] Button gameOverStagesButton;
         [SerializeField] Button nextButton;
         [SerializeField] Button clearRetryButton;
+        [SerializeField] Button clearStagesButton;
         [SerializeField] Button resumeButton;
-        [SerializeField] Button quitButton;
+        [SerializeField] Button pauseRetryButton;
+        [SerializeField] Button pauseStagesButton;
+
+        [Header("Clear result")]
+        [SerializeField] StarsView clearStars;
+        [SerializeField] Text clearScoreLabel;
+        [SerializeField] Text clearBestLabel;
+        [SerializeField] Text clearComboLabel;
 
         public event Action PauseClicked;
         public event Action RetryClicked;
         public event Action NextClicked;
         public event Action ResumeClicked;
-        public event Action QuitClicked;
+        public event Action StagesClicked;
 
         void Awake()
         {
             Bind(pauseButton, () => PauseClicked?.Invoke());
             Bind(retryButton, () => RetryClicked?.Invoke());
             Bind(clearRetryButton, () => RetryClicked?.Invoke());
+            Bind(pauseRetryButton, () => RetryClicked?.Invoke());
             Bind(nextButton, () => NextClicked?.Invoke());
             Bind(resumeButton, () => ResumeClicked?.Invoke());
-            Bind(quitButton, () => QuitClicked?.Invoke());
-
-#if UNITY_IOS
-            if (quitButton != null)
-                quitButton.gameObject.SetActive(false);
-#endif
+            Bind(gameOverStagesButton, () => StagesClicked?.Invoke());
+            Bind(clearStagesButton, () => StagesClicked?.Invoke());
+            Bind(pauseStagesButton, () => StagesClicked?.Invoke());
         }
 
         static void Bind(Button button, Action action)
@@ -58,6 +69,26 @@ namespace MarkSlash.UI
             if (hpLabel != null)
                 hpLabel.text = $"HP {hp}/{max}";
         }
+
+        public void SetScore(int score)
+        {
+            if (scoreLabel != null)
+                scoreLabel.text = $"Score {score}";
+        }
+
+        public void SetCombo(int combo)
+        {
+            if (comboLabel == null)
+                return;
+            bool visible = combo >= 2;
+            if (visible)
+                comboLabel.text = $"{combo} Combo";
+            if (comboLabel.gameObject.activeSelf != visible)
+                comboLabel.gameObject.SetActive(visible);
+        }
+
+        public string ComboText => comboLabel != null && comboLabel.gameObject.activeSelf ? comboLabel.text : null;
+        public string ScoreText => scoreLabel != null ? scoreLabel.text : null;
 
         public void SetBoss(int hp, int max)
         {
@@ -79,12 +110,25 @@ namespace MarkSlash.UI
         public void ShowPause(bool visible) => SetActive(pausePanel, visible);
         public void ShowGameOver(bool visible) => SetActive(gameOverPanel, visible);
 
-        public void ShowClear(bool visible, bool hasNext)
+        public void HideClear() => SetActive(clearPanel, false);
+
+        public void ShowClear(ClearRecord record, int maxCombo, bool hasNext, Theme theme)
         {
-            SetActive(clearPanel, visible);
+            SetActive(clearPanel, true);
             if (nextButton != null)
                 nextButton.gameObject.SetActive(hasNext);
+            if (clearStars != null)
+                clearStars.Show(record.Stars, theme);
+            if (clearScoreLabel != null)
+                clearScoreLabel.text = $"Score {record.Score}";
+            if (clearBestLabel != null)
+                clearBestLabel.text = record.NewBestScore ? "New Best!" : $"Best {record.BestScore}";
+            if (clearComboLabel != null)
+                clearComboLabel.text = $"Max Combo {maxCombo}";
         }
+
+        public int ClearStars => clearStars != null ? clearStars.Shown : 0;
+        public string ClearScoreText => clearScoreLabel != null ? clearScoreLabel.text : null;
 
         public void SetPauseButtonVisible(bool visible)
         {

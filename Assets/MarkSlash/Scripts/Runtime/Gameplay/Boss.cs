@@ -10,11 +10,14 @@ namespace MarkSlash.Gameplay
     {
         [SerializeField] SymbolQueueView symbols;
         [SerializeField] float radius = 1.4f;
+        [SerializeField] SpriteRenderer body;
 
         readonly List<SymbolId> _remaining = new List<SymbolId>();
         SymbolArt _art;
         float _approachSpeed;
         float _knockback;
+        Sprite _defaultBody;
+        bool _bodyCaptured;
 
         public float Radius => radius;
         public float Angle { get; private set; }
@@ -24,8 +27,11 @@ namespace MarkSlash.Gameplay
         public SymbolId Symbol => _remaining[0];
         public IReadOnlyList<SymbolId> Remaining => _remaining;
 
-        public void Init(BossData data, SymbolArt art, Vector3 center, float distance)
+        public SpriteRenderer Body => body;
+
+        public void Init(BossData data, SymbolArt art, Vector3 center, float distance, Sprite bodySprite = null)
         {
+            BodySprites.Apply(body, bodySprite, ref _defaultBody, ref _bodyCaptured);
             _remaining.Clear();
             _remaining.AddRange(data.symbols);
             MaxHp = _remaining.Count;

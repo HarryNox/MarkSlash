@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/MarkSlash/Scenes/Title.unity
+    guid: d0977b5aecdbc4ebf93d0d25274f6ec7
+  - enabled: 1
     path: Assets/MarkSlash/Scenes/Main.unity
     guid: d39066681d46e4fbba944a8fa4509f85
   m_configObjects:

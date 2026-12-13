@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!1 &2561269343991231595
+--- !u!1 &2212219480744285813
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -8,59 +8,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 8647159283227641740}
-  - component: {fileID: 5284166114688272120}
-  m_Layer: 0
-  m_Name: Symbols
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &8647159283227641740
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2561269343991231595}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 895881795422357900}
-  - {fileID: 4638250569908003099}
-  m_Father: {fileID: 663593257472029188}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &5284166114688272120
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2561269343991231595}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: eb9c6e9f09916470094cca689b87c2ca, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: MarkSlash.Runtime::MarkSlash.Gameplay.SymbolQueueView
-  next: {fileID: 7027090222104344326}
-  upcomingTemplate: {fileID: 4807578184705512919}
-  upcomingCenter: {x: 0, y: -0.78}
-  upcomingSpacing: 0.42
-  maxUpcoming: 3
---- !u!1 &6232361979936370477
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1740642093269721549}
-  - component: {fileID: 5353504418240745732}
+  - component: {fileID: 778687750539686621}
+  - component: {fileID: 3198754521002671181}
   m_Layer: 0
   m_Name: Sprite
   m_TagString: Untagged
@@ -68,13 +17,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &1740642093269721549
+--- !u!4 &778687750539686621
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6232361979936370477}
+  m_GameObject: {fileID: 2212219480744285813}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -83,14 +32,14 @@ Transform:
   m_Children: []
   m_Father: {fileID: 4638250569908003099}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!212 &5353504418240745732
+--- !u!212 &3198754521002671181
 SpriteRenderer:
   serializedVersion: 3
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6232361979936370477}
+  m_GameObject: {fileID: 2212219480744285813}
   m_Enabled: 0
   m_CastShadows: 0
   m_ReceiveShadows: 0
@@ -143,6 +92,57 @@ SpriteRenderer:
   m_WasSpriteAssigned: 0
   m_SpriteSortPoint: 0
   m_BlendShapeWeights: []
+--- !u!1 &2561269343991231595
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8647159283227641740}
+  - component: {fileID: 5284166114688272120}
+  m_Layer: 0
+  m_Name: Symbols
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8647159283227641740
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2561269343991231595}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 895881795422357900}
+  - {fileID: 4638250569908003099}
+  m_Father: {fileID: 663593257472029188}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &5284166114688272120
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2561269343991231595}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb9c6e9f09916470094cca689b87c2ca, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MarkSlash.Runtime::MarkSlash.Gameplay.SymbolQueueView
+  next: {fileID: 7027090222104344326}
+  upcomingTemplate: {fileID: 4807578184705512919}
+  upcomingCenter: {x: 0, y: -0.78}
+  upcomingSpacing: 0.42
+  maxUpcoming: 3
 --- !u!1 &6328990109711664809
 GameObject:
   m_ObjectHideFlags: 0
@@ -532,6 +532,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: MarkSlash.Runtime::MarkSlash.Gameplay.Enemy
   symbols: {fileID: 5284166114688272120}
   radius: 0.45
+  body: {fileID: 5484073313590800880}
 --- !u!1 &8339319417162283944
 GameObject:
   m_ObjectHideFlags: 0
@@ -563,7 +564,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 1740642093269721549}
+  - {fileID: 778687750539686621}
   m_Father: {fileID: 8647159283227641740}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!120 &3763058434641512545
@@ -687,5 +688,5 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: MarkSlash.Runtime::MarkSlash.Gameplay.SymbolGraphic
   line: {fileID: 3763058434641512545}
-  spriteRenderer: {fileID: 5353504418240745732}
+  spriteRenderer: {fileID: 3198754521002671181}
   size: 0.3

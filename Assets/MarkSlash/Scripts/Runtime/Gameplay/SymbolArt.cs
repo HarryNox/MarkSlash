@@ -26,5 +26,12 @@ namespace MarkSlash.Gameplay
             }
             return null;
         }
+
+        public void SetSprite(SymbolId symbol, Sprite sprite)
+        {
+            entries.RemoveAll(e => e.symbol == symbol);
+            if (sprite != null)
+                entries.Add(new Entry { symbol = symbol, sprite = sprite });
+        }
     }
 }

@@ -1,7 +1,9 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using MarkSlash.Flow;
 using MarkSlash.Gameplay;
+using MarkSlash.Progress;
 using MarkSlash.Recognition;
 using MarkSlash.Stages;
 using MarkSlash.View;
@@ -21,12 +23,19 @@ namespace MarkSlash.Tests
         protected GameController _game;
         protected Camera _camera;
         protected readonly List<Object> _created = new List<Object>();
+        protected string _savePath;
 
+        // Every test starts as a first launch, with its own save file.
         public override void Setup()
         {
             base.Setup();
             _mouse = InputSystem.AddDevice<Mouse>();
             _keyboard = InputSystem.AddDevice<Keyboard>();
+            _savePath = Path.Combine(Application.temporaryCachePath, "markslash-tests", System.Guid.NewGuid().ToString("N"), PlayerProgress.FileName);
+            PlayerProgress.Current = PlayerProgress.Load(_savePath);
+            Assert.AreEqual(LoadStatus.Missing, PlayerProgress.Current.LoadStatus);
+            SceneFlow.TakePendingStage();
+            SceneFlow.TakePendingPage();
         }
 
         public override void TearDown()
@@ -39,7 +48,39 @@ namespace MarkSlash.Tests
             _created.Clear();
             Time.timeScale = 1f;
             Time.captureDeltaTime = 0f;
+            var dir = Path.GetDirectoryName(_savePath);
+            if (Directory.Exists(dir))
+                Directory.Delete(dir, true);
             base.TearDown();
+        }
+
+        // Re-reads the save file, as a fresh launch of the app would.
+        protected void Relaunch()
+        {
+            PlayerProgress.Current = PlayerProgress.Load(_savePath);
+        }
+
+        protected IEnumerator WaitForScene(string name)
+        {
+            yield return WaitFor(() => SceneManager.GetActiveScene().name == name && !SceneFlow.IsLoading, 10f, $"scene {name}");
+            yield return null;
+            _camera = Camera.main;
+            _game = Object.FindAnyObjectByType<GameController>();
+        }
+
+        protected IEnumerator PressBack()
+        {
+            Press(_keyboard.escapeKey);
+            yield return null;
+            Release(_keyboard.escapeKey);
+            yield return null;
+        }
+
+        protected IEnumerator Click(string path)
+        {
+            var go = GameObject.Find(path);
+            Assert.IsNotNull(go, $"{path} should be visible");
+            yield return Click(go.GetComponent<Button>());
         }
 
         protected IEnumerator LoadMain()

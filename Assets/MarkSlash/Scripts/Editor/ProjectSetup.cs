@@ -1,8 +1,11 @@
 using System.Collections.Generic;
 using System.IO;
+using MarkSlash.Audio;
+using MarkSlash.Effects;
 using MarkSlash.Gameplay;
 using MarkSlash.Input;
 using MarkSlash.Stages;
+using MarkSlash.Theming;
 using MarkSlash.UI;
 using MarkSlash.View;
 using UnityEditor;
@@ -23,6 +26,10 @@ namespace MarkSlash.Editor
         const string DataDir = Root + "/Data";
         const string StageDir = DataDir + "/Stages";
         const string ScenePath = Root + "/Scenes/Main.unity";
+        const string TitleScenePath = Root + "/Scenes/Title.unity";
+        const string ThemePath = DataDir + "/Theme.asset";
+        const string SoundsPath = DataDir + "/Sounds.asset";
+        const string EffectsPath = DataDir + "/Effects.asset";
         const string EnemyPrefabPath = PrefabDir + "/Enemy.prefab";
         const string BossPrefabPath = PrefabDir + "/Boss.prefab";
         const string DifficultyPath = DataDir + "/Difficulty.asset";
@@ -73,18 +80,44 @@ namespace MarkSlash.Editor
             Debug.Log($"Stages 1-{DifficultyModel.FixedStageCount}: {report}");
         }
 
-        [MenuItem("Tools/MarkSlash/Rebuild Main Scene (overwrites)")]
+        [MenuItem("Tools/MarkSlash/Rebuild Scenes (overwrites)")]
         public static void RebuildAll()
         {
             ApplyPlayerSettings();
             GenerateStages();
             var circle = CreateCircleSprite();
             var unlit = AssetDatabase.LoadAssetAtPath<Material>(UnlitMaterialPath);
-            LoadOrCreate<SymbolArt>(SymbolArtPath);
+            CreateSlotAssets();
             CreateEnemyPrefab(circle, unlit);
             CreateBossPrefab(circle, unlit);
             AssetDatabase.SaveAssets();
             BuildScene(circle, unlit);
+            BuildTitleScene();
+            EditorBuildSettings.scenes = new[]
+            {
+                new EditorBuildSettingsScene(TitleScenePath, true),
+                new EditorBuildSettingsScene(ScenePath, true),
+            };
+            AssetDatabase.SaveAssets();
+        }
+
+        // Creates the theme, sound and effect assets if missing. Assigned values are kept.
+        static void CreateSlotAssets()
+        {
+            var art = LoadOrCreate<SymbolArt>(SymbolArtPath);
+            var theme = LoadOrCreate<Theme>(ThemePath);
+            if (theme.SymbolArt == null)
+            {
+                theme.SymbolArt = art;
+                EditorUtility.SetDirty(theme);
+            }
+            var sounds = LoadOrCreate<SoundSet>(SoundsPath);
+            sounds.FillSlots();
+            EditorUtility.SetDirty(sounds);
+            var effects = LoadOrCreate<EffectSet>(EffectsPath);
+            effects.FillSlots();
+            EditorUtility.SetDirty(effects);
+            AssetDatabase.SaveAssets();
         }
 
         public static void RebuildAllBatch()
@@ -128,12 +161,13 @@ namespace MarkSlash.Editor
         {
             EnsureFolder(PrefabDir);
             var go = new GameObject("Enemy");
-            CreateBody(go.transform, circle, unlit, 0.9f, 10);
+            var body = CreateBody(go.transform, circle, unlit, 0.9f, 10);
             var queue = CreateSymbolQueue(go.transform, unlit, 0.54f, 0.08f, 0.3f, 0.05f, 11,
                 new Vector2(0f, -0.78f), 0.42f, 3);
             var enemy = go.AddComponent<Enemy>();
             SetField(enemy, "symbols", queue);
             SetField(enemy, "radius", 0.45f);
+            SetField(enemy, "body", body);
 
             PrefabUtility.SaveAsPrefabAsset(go, EnemyPrefabPath);
             Object.DestroyImmediate(go);
@@ -143,12 +177,13 @@ namespace MarkSlash.Editor
         {
             EnsureFolder(PrefabDir);
             var go = new GameObject("Boss");
-            CreateBody(go.transform, circle, unlit, 2.8f, 8);
+            var body = CreateBody(go.transform, circle, unlit, 2.8f, 8);
             var queue = CreateSymbolQueue(go.transform, unlit, 1.4f, 0.16f, 0.5f, 0.07f, 9,
                 new Vector2(0f, -1.85f), 0.7f, 5);
             var boss = go.AddComponent<Boss>();
             SetField(boss, "symbols", queue);
             SetField(boss, "radius", 1.4f);
+            SetField(boss, "body", body);
 
             PrefabUtility.SaveAsPrefabAsset(go, BossPrefabPath);
             Object.DestroyImmediate(go);
@@ -230,34 +265,23 @@ namespace MarkSlash.Editor
 
             var enemyPrefab = AssetDatabase.LoadAssetAtPath<Enemy>(EnemyPrefabPath);
             var bossPrefab = AssetDatabase.LoadAssetAtPath<Boss>(BossPrefabPath);
-            var art = AssetDatabase.LoadAssetAtPath<SymbolArt>(SymbolArtPath);
+            var theme = AssetDatabase.LoadAssetAtPath<Theme>(ThemePath);
+            var sounds = AssetDatabase.LoadAssetAtPath<SoundSet>(SoundsPath);
+            var effectSet = AssetDatabase.LoadAssetAtPath<EffectSet>(EffectsPath);
             circle = AssetDatabase.LoadAssetAtPath<Sprite>(CirclePath);
             unlit = AssetDatabase.LoadAssetAtPath<Material>(UnlitMaterialPath);
-            if (enemyPrefab == null || bossPrefab == null || art == null || circle == null)
+            if (enemyPrefab == null || bossPrefab == null || theme == null || sounds == null || effectSet == null || circle == null)
                 throw new System.InvalidOperationException("Generated assets are missing");
 
-            var letterbox = new GameObject("Letterbox Camera").AddComponent<Camera>();
-            letterbox.clearFlags = CameraClearFlags.SolidColor;
-            letterbox.backgroundColor = Color.black;
-            letterbox.cullingMask = 0;
-            letterbox.depth = -10;
-            letterbox.orthographic = true;
-
-            var cameraGo = new GameObject("Main Camera") { tag = "MainCamera" };
-            cameraGo.transform.position = new Vector3(0f, 0f, -10f);
-            var camera = cameraGo.AddComponent<Camera>();
-            camera.orthographic = true;
-            camera.orthographicSize = 8f;
-            camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.depth = 0;
-            cameraGo.AddComponent<AudioListener>();
-            cameraGo.AddComponent<PortraitViewport>();
+            var camera = CreateCameras();
+            CreateBackground(camera, unlit);
 
             var heroGo = new GameObject("Hero");
             var heroBody = heroGo.AddComponent<SpriteRenderer>();
             heroBody.sprite = circle;
             heroBody.sharedMaterial = unlit;
             heroBody.sortingOrder = 5;
+            SetField(heroGo.AddComponent<ThemedSprite>(), "slot", (int)ThemeSlot.Hero);
             var hero = heroGo.AddComponent<Hero>();
             SetField(hero, "radius", 0.5f);
             SetField(hero, "blinkRenderers", new Renderer[] { heroBody });
@@ -291,11 +315,18 @@ namespace MarkSlash.Editor
             guide.gameObject.SetActive(false);
 
             var hud = BuildUi(camera);
+            var themeApplier = CreateThemeApplier(theme);
+            var soundPlayer = CreateSoundPlayer(sounds, hud.gameObject);
+            var effectsGo = new GameObject("Effects");
+            var effectPlayer = effectsGo.AddComponent<EffectPlayer>();
+            SetField(effectPlayer, "effects", effectSet);
 
             var controllerGo = new GameObject("Game");
             var controller = controllerGo.AddComponent<GameController>();
             SetField(controller, "stageDatabase", AssetDatabase.LoadAssetAtPath<StageDatabase>(DatabasePath));
-            SetField(controller, "symbolArt", art);
+            SetField(controller, "themeApplier", themeApplier);
+            SetField(controller, "sound", soundPlayer);
+            SetField(controller, "effects", effectPlayer);
             SetField(controller, "gameCamera", camera);
             SetField(controller, "hero", hero);
             SetField(controller, "enemyPrefab", enemyPrefab);
@@ -307,13 +338,69 @@ namespace MarkSlash.Editor
             SetField(controller, "hud", hud);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
-            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
-            AssetDatabase.SaveAssets();
         }
 
-        static GameHud BuildUi(Camera camera)
+        static Camera CreateCameras()
         {
-            var resources = new DefaultControls.Resources
+            var letterbox = new GameObject("Letterbox Camera").AddComponent<Camera>();
+            letterbox.clearFlags = CameraClearFlags.SolidColor;
+            letterbox.backgroundColor = Color.black;
+            letterbox.cullingMask = 0;
+            letterbox.depth = -10;
+            letterbox.orthographic = true;
+
+            var cameraGo = new GameObject("Main Camera") { tag = "MainCamera" };
+            cameraGo.transform.position = new Vector3(0f, 0f, -10f);
+            var camera = cameraGo.AddComponent<Camera>();
+            camera.orthographic = true;
+            camera.orthographicSize = 8f;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.depth = 0;
+            cameraGo.AddComponent<AudioListener>();
+            cameraGo.AddComponent<PortraitViewport>();
+            return camera;
+        }
+
+        // Hidden until the theme has a background sprite.
+        static void CreateBackground(Camera camera, Material unlit)
+        {
+            var go = new GameObject("Background");
+            var renderer = go.AddComponent<SpriteRenderer>();
+            renderer.sharedMaterial = unlit;
+            renderer.sortingOrder = -100;
+            renderer.enabled = false;
+            var themed = go.AddComponent<ThemedSprite>();
+            SetField(themed, "slot", (int)ThemeSlot.Background);
+            SetField(themed, "hideWhenEmpty", true);
+            SetField(themed, "coverCamera", camera);
+        }
+
+        static ThemeApplier CreateThemeApplier(Theme theme)
+        {
+            var applier = new GameObject("Theme").AddComponent<ThemeApplier>();
+            SetField(applier, "theme", theme);
+            return applier;
+        }
+
+        static SoundPlayer CreateSoundPlayer(SoundSet sounds, GameObject buttonRoot)
+        {
+            var go = new GameObject("Audio");
+            var effectSource = go.AddComponent<AudioSource>();
+            effectSource.playOnAwake = false;
+            var musicSource = go.AddComponent<AudioSource>();
+            musicSource.playOnAwake = false;
+            musicSource.loop = true;
+            var player = go.AddComponent<SoundPlayer>();
+            SetField(player, "sounds", sounds);
+            SetField(player, "effectSource", effectSource);
+            SetField(player, "musicSource", musicSource);
+            SetField(player, "buttonRoots", new Object[] { buttonRoot });
+            return player;
+        }
+
+        static DefaultControls.Resources UiResources()
+        {
+            return new DefaultControls.Resources
             {
                 standard = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd"),
                 background = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Background.psd"),
@@ -323,8 +410,11 @@ namespace MarkSlash.Editor
                 dropdown = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/DropdownArrow.psd"),
                 mask = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UIMask.psd"),
             };
+        }
 
-            var canvasGo = new GameObject("Canvas", typeof(RectTransform));
+        static Transform CreateCanvas(Camera camera, out GameObject canvasGo)
+        {
+            canvasGo = new GameObject("Canvas", typeof(RectTransform));
             canvasGo.layer = LayerMask.NameToLayer("UI");
             var canvas = canvasGo.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceCamera;
@@ -342,12 +432,27 @@ namespace MarkSlash.Editor
             Stretch((RectTransform)safe.transform);
             var fitter = safe.AddComponent<SafeAreaFitter>();
             SetField(fitter, "viewCamera", camera);
-            var area = safe.transform;
+
+            var eventSystem = new GameObject("EventSystem");
+            eventSystem.AddComponent<EventSystem>();
+            eventSystem.AddComponent<InputSystemUIInputModule>();
+            return safe.transform;
+        }
+
+        static GameHud BuildUi(Camera camera)
+        {
+            var resources = UiResources();
+            var area = CreateCanvas(camera, out var canvasGo);
 
             var stageLabel = CreateText(area, resources, "Stage Label", "Stage 1", 36, TextAnchor.UpperLeft,
                 new Vector2(0f, 1f), new Vector2(24f, -24f), new Vector2(320f, 60f));
             var hpLabel = CreateText(area, resources, "HP Label", "HP 3/3", 36, TextAnchor.UpperRight,
                 new Vector2(1f, 1f), new Vector2(-130f, -24f), new Vector2(260f, 60f));
+            var scoreLabel = CreateText(area, resources, "Score Label", "Score 0", 32, TextAnchor.UpperLeft,
+                new Vector2(0f, 1f), new Vector2(24f, -80f), new Vector2(320f, 50f));
+            var comboLabel = CreateText(area, resources, "Combo Label", "2 Combo", 44, TextAnchor.MiddleCenter,
+                new Vector2(0.5f, 1f), new Vector2(0f, -160f), new Vector2(400f, 70f));
+            comboLabel.gameObject.SetActive(false);
 
             var bossLabel = CreateText(area, resources, "Boss Label", "Boss", 36, TextAnchor.UpperCenter,
                 new Vector2(0.5f, 1f), new Vector2(0f, -90f), new Vector2(320f, 60f));
@@ -362,24 +467,32 @@ namespace MarkSlash.Editor
                 new Vector2(0.5f, 0.62f), Vector2.zero, new Vector2(600f, 80f));
             tutorial.SetActive(false);
 
-            var gameOver = CreatePanel(area, resources, "Game Over Panel", "GAME OVER");
-            var retryButton = CreateButton(gameOver.transform, resources, "Retry Button", "Retry", new Vector2(0.5f, 0.5f), new Vector2(0f, -60f), new Vector2(260f, 80f));
+            var center = new Vector2(0.5f, 0.5f);
+            var buttonSize = new Vector2(300f, 80f);
 
-            var clear = CreatePanel(area, resources, "Clear Panel", "STAGE CLEAR");
-            var nextButton = CreateButton(clear.transform, resources, "Next Button", "Next", new Vector2(0.5f, 0.5f), new Vector2(0f, -60f), new Vector2(260f, 80f));
-            var clearRetryButton = CreateButton(clear.transform, resources, "Retry Button", "Retry", new Vector2(0.5f, 0.5f), new Vector2(0f, -160f), new Vector2(260f, 80f));
+            var gameOver = CreatePanel(area, resources, "Game Over Panel", "GAME OVER", 80f);
+            var retryButton = CreateButton(gameOver.transform, resources, "Retry Button", "Retry", center, new Vector2(0f, -60f), buttonSize);
+            var gameOverStagesButton = CreateButton(gameOver.transform, resources, "Stages Button", "Stage Select", center, new Vector2(0f, -160f), buttonSize);
 
-            var pause = CreatePanel(area, resources, "Pause Panel", "PAUSED");
-            var resumeButton = CreateButton(pause.transform, resources, "Resume Button", "Resume", new Vector2(0.5f, 0.5f), new Vector2(0f, -60f), new Vector2(260f, 80f));
-            var quitButton = CreateButton(pause.transform, resources, "Quit Button", "Quit", new Vector2(0.5f, 0.5f), new Vector2(0f, -160f), new Vector2(260f, 80f));
+            var clear = CreatePanel(area, resources, "Clear Panel", "STAGE CLEAR", 320f);
+            var clearStars = CreateStars(clear.transform, resources, "Stars", new Vector2(0f, 200f), 80f, 100f);
+            var clearScore = CreateText(clear.transform, resources, "Score", "Score 0", 44, TextAnchor.MiddleCenter, center, new Vector2(0f, 100f), new Vector2(600f, 60f));
+            var clearBest = CreateText(clear.transform, resources, "Best", "Best 0", 32, TextAnchor.MiddleCenter, center, new Vector2(0f, 45f), new Vector2(600f, 50f));
+            var clearCombo = CreateText(clear.transform, resources, "Max Combo", "Max Combo 0", 32, TextAnchor.MiddleCenter, center, new Vector2(0f, -5f), new Vector2(600f, 50f));
+            var nextButton = CreateButton(clear.transform, resources, "Next Button", "Next", center, new Vector2(0f, -100f), buttonSize);
+            var clearRetryButton = CreateButton(clear.transform, resources, "Retry Button", "Retry", center, new Vector2(0f, -200f), buttonSize);
+            var clearStagesButton = CreateButton(clear.transform, resources, "Stages Button", "Stage Select", center, new Vector2(0f, -300f), buttonSize);
 
-            var eventSystem = new GameObject("EventSystem");
-            eventSystem.AddComponent<EventSystem>();
-            eventSystem.AddComponent<InputSystemUIInputModule>();
+            var pause = CreatePanel(area, resources, "Pause Panel", "PAUSED", 80f);
+            var resumeButton = CreateButton(pause.transform, resources, "Resume Button", "Resume", center, new Vector2(0f, -60f), buttonSize);
+            var pauseRetryButton = CreateButton(pause.transform, resources, "Retry Button", "Retry", center, new Vector2(0f, -160f), buttonSize);
+            var pauseStagesButton = CreateButton(pause.transform, resources, "Stages Button", "Stage Select", center, new Vector2(0f, -260f), buttonSize);
 
             var hud = canvasGo.AddComponent<GameHud>();
             SetField(hud, "stageLabel", stageLabel);
             SetField(hud, "hpLabel", hpLabel);
+            SetField(hud, "scoreLabel", scoreLabel);
+            SetField(hud, "comboLabel", comboLabel);
             SetField(hud, "bossLabel", bossLabel);
             SetField(hud, "tutorialPanel", tutorial);
             SetField(hud, "gameOverPanel", gameOver);
@@ -387,21 +500,197 @@ namespace MarkSlash.Editor
             SetField(hud, "pausePanel", pause);
             SetField(hud, "pauseButton", pauseButton);
             SetField(hud, "retryButton", retryButton);
+            SetField(hud, "gameOverStagesButton", gameOverStagesButton);
             SetField(hud, "nextButton", nextButton);
             SetField(hud, "clearRetryButton", clearRetryButton);
+            SetField(hud, "clearStagesButton", clearStagesButton);
             SetField(hud, "resumeButton", resumeButton);
-            SetField(hud, "quitButton", quitButton);
+            SetField(hud, "pauseRetryButton", pauseRetryButton);
+            SetField(hud, "pauseStagesButton", pauseStagesButton);
+            SetField(hud, "clearStars", clearStars);
+            SetField(hud, "clearScoreLabel", clearScore);
+            SetField(hud, "clearBestLabel", clearBest);
+            SetField(hud, "clearComboLabel", clearCombo);
             return hud;
         }
 
-        static GameObject CreatePanel(Transform parent, DefaultControls.Resources resources, string name, string title)
+        static void BuildTitleScene()
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var theme = AssetDatabase.LoadAssetAtPath<Theme>(ThemePath);
+            var sounds = AssetDatabase.LoadAssetAtPath<SoundSet>(SoundsPath);
+            var database = AssetDatabase.LoadAssetAtPath<StageDatabase>(DatabasePath);
+            var unlit = AssetDatabase.LoadAssetAtPath<Material>(UnlitMaterialPath);
+            if (theme == null || sounds == null || database == null)
+                throw new System.InvalidOperationException("Generated assets are missing");
+
+            var camera = CreateCameras();
+            CreateBackground(camera, unlit);
+            var resources = UiResources();
+            var area = CreateCanvas(camera, out var canvasGo);
+            var center = new Vector2(0.5f, 0.5f);
+            var buttonSize = new Vector2(360f, 90f);
+
+            var main = CreateContainer(area, "Main Menu");
+            var logo = new GameObject("Logo", typeof(RectTransform), typeof(Image));
+            logo.transform.SetParent(main.transform, false);
+            Place((RectTransform)logo.transform, center, new Vector2(0f, 320f), new Vector2(560f, 280f));
+            logo.GetComponent<Image>().preserveAspect = true;
+            logo.GetComponent<Image>().enabled = false;
+            var logoTheme = logo.AddComponent<ThemedImage>();
+            SetField(logoTheme, "slot", (int)ThemeSlot.Logo);
+            SetField(logoTheme, "hideWhenEmpty", true);
+            var play = CreateButton(main.transform, resources, "Play Button", "Play", center, new Vector2(0f, 20f), buttonSize);
+            var stageSelectButton = CreateButton(main.transform, resources, "Stage Select Button", "Stage Select", center, new Vector2(0f, -100f), buttonSize);
+            var settingsButton = CreateButton(main.transform, resources, "Settings Button", "Settings", center, new Vector2(0f, -220f), buttonSize);
+            var quit = CreateButton(main.transform, resources, "Quit Button", "Quit", center, new Vector2(0f, -340f), buttonSize);
+
+            var select = CreateContainer(area, "Stage Select");
+            CreateText(select.transform, resources, "Header", "Stage Select", 48, TextAnchor.MiddleCenter,
+                new Vector2(0.5f, 1f), new Vector2(0f, -40f), new Vector2(600f, 80f));
+            const int columns = 4, rows = 5;
+            var cells = new Object[columns * rows];
+            var cellSize = new Vector2(150f, 150f);
+            for (int r = 0; r < rows; r++)
+            {
+                for (int c = 0; c < columns; c++)
+                {
+                    var pos = new Vector2((c - (columns - 1) * 0.5f) * 165f, 330f - r * 165f);
+                    cells[r * columns + c] = CreateStageCell(select.transform, resources, r * columns + c + 1, pos, cellSize);
+                }
+            }
+            float navY = -460f;
+            var first = CreateButton(select.transform, resources, "First Page Button", "<<", center, new Vector2(-270f, navY), new Vector2(110f, 80f));
+            var previous = CreateButton(select.transform, resources, "Previous Page Button", "<", center, new Vector2(-150f, navY), new Vector2(110f, 80f));
+            var pageLabel = CreateText(select.transform, resources, "Page Label", "1-20", 32, TextAnchor.MiddleCenter, center, new Vector2(0f, navY), new Vector2(180f, 80f));
+            var next = CreateButton(select.transform, resources, "Next Page Button", ">", center, new Vector2(150f, navY), new Vector2(110f, 80f));
+            var last = CreateButton(select.transform, resources, "Last Page Button", ">>", center, new Vector2(270f, navY), new Vector2(110f, 80f));
+            var selectBack = CreateButton(select.transform, resources, "Back Button", "Back", new Vector2(0.5f, 0f), new Vector2(0f, 30f), new Vector2(260f, 80f));
+            var selectView = select.AddComponent<StageSelectView>();
+            SetField(selectView, "cells", cells);
+            SetField(selectView, "pageLabel", pageLabel);
+            SetField(selectView, "firstButton", first);
+            SetField(selectView, "previousButton", previous);
+            SetField(selectView, "nextButton", next);
+            SetField(selectView, "lastButton", last);
+            select.SetActive(false);
+
+            var settings = CreateContainer(area, "Settings");
+            CreateText(settings.transform, resources, "Header", "Settings", 48, TextAnchor.MiddleCenter,
+                new Vector2(0.5f, 1f), new Vector2(0f, -40f), new Vector2(600f, 80f));
+            var music = CreateVolumeRow(settings.transform, resources, "Music", 160f, out var musicValue);
+            var sound = CreateVolumeRow(settings.transform, resources, "Sound", 0f, out var soundValue);
+            var settingsBack = CreateButton(settings.transform, resources, "Back Button", "Back", new Vector2(0.5f, 0f), new Vector2(0f, 30f), new Vector2(260f, 80f));
+            var settingsView = settings.AddComponent<SettingsView>();
+            SetField(settingsView, "musicSlider", music);
+            SetField(settingsView, "soundSlider", sound);
+            SetField(settingsView, "musicValue", musicValue);
+            SetField(settingsView, "soundValue", soundValue);
+            settings.SetActive(false);
+
+            var themeApplier = CreateThemeApplier(theme);
+            var soundPlayer = CreateSoundPlayer(sounds, canvasGo);
+
+            var title = new GameObject("Title").AddComponent<TitleScreen>();
+            SetField(title, "stageDatabase", database);
+            SetField(title, "themeApplier", themeApplier);
+            SetField(title, "sound", soundPlayer);
+            SetField(title, "mainPanel", main);
+            SetField(title, "playButton", play);
+            SetField(title, "stageSelectButton", stageSelectButton);
+            SetField(title, "settingsButton", settingsButton);
+            SetField(title, "quitButton", quit);
+            SetField(title, "stageSelectPanel", select);
+            SetField(title, "stageSelect", selectView);
+            SetField(title, "stageSelectBackButton", selectBack);
+            SetField(title, "settingsPanel", settings);
+            SetField(title, "settings", settingsView);
+            SetField(title, "settingsBackButton", settingsBack);
+
+            EditorSceneManager.SaveScene(scene, TitleScenePath);
+        }
+
+        static GameObject CreateContainer(Transform parent, string name)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            Stretch((RectTransform)go.transform);
+            return go;
+        }
+
+        static StageButton CreateStageCell(Transform parent, DefaultControls.Resources resources, int index, Vector2 position, Vector2 size)
+        {
+            var button = CreateButton(parent, resources, $"Stage Cell {index}", index.ToString(), new Vector2(0.5f, 0.5f), position, size);
+            var label = button.GetComponentInChildren<Text>();
+            label.fontSize = 44;
+            var labelRect = (RectTransform)label.transform;
+            labelRect.anchorMin = new Vector2(0f, 0.35f);
+            labelRect.anchorMax = Vector2.one;
+            labelRect.offsetMin = Vector2.zero;
+            labelRect.offsetMax = Vector2.zero;
+            var stars = CreateStars(button.transform, resources, "Stars", new Vector2(0f, -45f), 32f, 40f);
+            var cell = button.gameObject.AddComponent<StageButton>();
+            SetField(cell, "button", button);
+            SetField(cell, "label", label);
+            SetField(cell, "stars", stars);
+            return cell;
+        }
+
+        static StarsView CreateStars(Transform parent, DefaultControls.Resources resources, string name, Vector2 position, float size, float spacing)
+        {
+            var row = new GameObject(name, typeof(RectTransform));
+            row.transform.SetParent(parent, false);
+            Place((RectTransform)row.transform, new Vector2(0.5f, 0.5f), position, new Vector2(spacing * 3f, size));
+            var images = new Object[3];
+            for (int i = 0; i < 3; i++)
+            {
+                var star = new GameObject($"Star {i + 1}", typeof(RectTransform), typeof(Image));
+                star.transform.SetParent(row.transform, false);
+                Place((RectTransform)star.transform, new Vector2(0.5f, 0.5f), new Vector2((i - 1) * spacing, 0f), new Vector2(size, size));
+                var image = star.GetComponent<Image>();
+                image.sprite = resources.knob;
+                image.raycastTarget = false;
+                images[i] = image;
+            }
+            var view = row.AddComponent<StarsView>();
+            SetField(view, "stars", images);
+            return view;
+        }
+
+        static Slider CreateVolumeRow(Transform parent, DefaultControls.Resources resources, string label, float y, out Text value)
+        {
+            var center = new Vector2(0.5f, 0.5f);
+            CreateText(parent, resources, label + " Label", label, 36, TextAnchor.MiddleLeft, center, new Vector2(-150f, y + 50f), new Vector2(300f, 60f));
+            value = CreateText(parent, resources, label + " Value", "100%", 36, TextAnchor.MiddleRight, center, new Vector2(150f, y + 50f), new Vector2(300f, 60f));
+            var go = DefaultControls.CreateSlider(resources);
+            go.name = label + " Slider";
+            go.transform.SetParent(parent, false);
+            Place((RectTransform)go.transform, center, new Vector2(0f, y - 10f), new Vector2(600f, 50f));
+            var slider = go.GetComponent<Slider>();
+            slider.minValue = 0f;
+            slider.maxValue = 1f;
+            AddThemedImage(go.transform.Find("Background"), ThemeSlot.SliderBackground);
+            AddThemedImage(go.transform.Find("Fill Area/Fill"), ThemeSlot.SliderFill);
+            AddThemedImage(go.transform.Find("Handle Slide Area/Handle"), ThemeSlot.SliderHandle);
+            return slider;
+        }
+
+        static void AddThemedImage(Transform target, ThemeSlot slot)
+        {
+            if (target == null)
+                throw new System.InvalidOperationException($"Missing image for {slot}");
+            SetField(target.gameObject.AddComponent<ThemedImage>(), "slot", (int)slot);
+        }
+
+        static GameObject CreatePanel(Transform parent, DefaultControls.Resources resources, string name, string title, float titleY)
         {
             var panel = DefaultControls.CreatePanel(resources);
             panel.name = name;
             panel.transform.SetParent(parent, false);
             Stretch((RectTransform)panel.transform);
+            SetField(panel.AddComponent<ThemedImage>(), "slot", (int)ThemeSlot.Panel);
             CreateText(panel.transform, resources, "Title", title, 56, TextAnchor.MiddleCenter,
-                new Vector2(0.5f, 0.5f), new Vector2(0f, 80f), new Vector2(600f, 100f));
+                new Vector2(0.5f, 0.5f), new Vector2(0f, titleY), new Vector2(600f, 100f));
             panel.SetActive(false);
             return panel;
         }
@@ -433,6 +722,7 @@ namespace MarkSlash.Editor
             text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             text.fontSize = 32;
             Place((RectTransform)go.transform, anchor, position, size);
+            SetField(go.AddComponent<ThemedImage>(), "slot", (int)ThemeSlot.Button);
             return go.GetComponent<Button>();
         }
 
@@ -469,15 +759,21 @@ namespace MarkSlash.Editor
                     prop.floatValue = f;
                     break;
                 case int i:
-                    prop.intValue = i;
+                    if (prop.propertyType == SerializedPropertyType.Enum)
+                        prop.enumValueIndex = i;
+                    else
+                        prop.intValue = i;
+                    break;
+                case bool b:
+                    prop.boolValue = b;
                     break;
                 case Vector2 v:
                     prop.vector2Value = v;
                     break;
-                case Renderer[] renderers:
-                    prop.arraySize = renderers.Length;
-                    for (int k = 0; k < renderers.Length; k++)
-                        prop.GetArrayElementAtIndex(k).objectReferenceValue = renderers[k];
+                case Object[] objects:
+                    prop.arraySize = objects.Length;
+                    for (int k = 0; k < objects.Length; k++)
+                        prop.GetArrayElementAtIndex(k).objectReferenceValue = objects[k];
                     break;
                 default:
                     throw new System.ArgumentException($"Unsupported value for {field}");

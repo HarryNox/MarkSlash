@@ -7,10 +7,13 @@ namespace MarkSlash.Gameplay
     {
         [SerializeField] SymbolQueueView symbols;
         [SerializeField] float radius = 0.45f;
+        [SerializeField] SpriteRenderer body;
 
         readonly List<SymbolId> _remaining = new List<SymbolId>();
         SymbolArt _art;
         float _speed;
+        Sprite _defaultBody;
+        bool _bodyCaptured;
 
         // The symbol that has to be drawn next.
         public SymbolId Symbol => _remaining[0];
@@ -18,8 +21,11 @@ namespace MarkSlash.Gameplay
         public float Radius => radius;
         public float Speed => _speed;
 
-        public void Init(IReadOnlyList<SymbolId> sequence, float speed, SymbolArt art)
+        public SpriteRenderer Body => body;
+
+        public void Init(IReadOnlyList<SymbolId> sequence, float speed, SymbolArt art, Sprite bodySprite = null)
         {
+            BodySprites.Apply(body, bodySprite, ref _defaultBody, ref _bodyCaptured);
             _remaining.Clear();
             _remaining.AddRange(sequence);
             _speed = speed;
