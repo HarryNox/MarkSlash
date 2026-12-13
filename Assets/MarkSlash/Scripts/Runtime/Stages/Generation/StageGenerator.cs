@@ -22,6 +22,14 @@ namespace MarkSlash.Stages
         const float BurstTightness = 0.75f;
         const float MinAngleGap = 40f;
         const int RememberedAngles = 3;
+        const int ArmoredIntro = 2;
+        public const int ArmorLayers = 3;
+        public const float ArmoredSpeed = 0.5f;
+        const float WaveAngleJitter = 8f;
+        const float WaveSpread = 0.35f;
+        const float WaveBreather = 1.5f;
+        const float NearArrival = 1.5f;
+        const int AngleTries = 24;
 
         // Builds a stage and checks it against the generator's target player and every faster
         // player down to FastestChecked. If any of them would take damage, the stage is rebuilt
@@ -31,13 +39,13 @@ namespace MarkSlash.Stages
 
         public static bool IsFair(StageContent content, Arena arena, PlayerModel target)
         {
-            if (!StageSimulator.Simulate(content, target, arena).Flawless)
+            if (!IsClean(content, target, arena) || !IsClean(content, PlayerModel.Reference, arena))
                 return false;
             // On a tall screen enemies show up earlier, which can change the order a player
             // takes them in; the stage must still be clean there.
             var tall = arena;
             tall.halfHeight = MathF.Max(arena.halfHeight, arena.halfWidth * 20f / 9f);
-            if (!StageSimulator.Simulate(content.FitTo(arena, tall), PlayerModel.Reference, tall).Flawless)
+            if (!IsClean(content.FitTo(arena, tall), PlayerModel.Reference, tall))
                 return false;
             for (float stroke = FastestChecked; stroke < target.strokeTime; stroke += 0.1f)
             {
@@ -45,6 +53,13 @@ namespace MarkSlash.Stages
                     return false;
             }
             return true;
+        }
+
+        // Clean from the very start, and from where the game starts the clock.
+        static bool IsClean(StageContent content, PlayerModel player, Arena arena)
+        {
+            return StageSimulator.Simulate(content, player, arena).Flawless &&
+                StageSimulator.Simulate(content, player, arena, content.StartTime(arena)).Flawless;
         }
 
         public static StageContent Generate(DifficultyParams p, Arena arena, PlayerModel target, out int attempts)
@@ -83,66 +98,55 @@ namespace MarkSlash.Stages
 
         public static StageContent Build(DifficultyParams p, StageRandom rng, float stretch, Arena arena, PlayerModel target, bool solo = false)
         {
-            var spawns = new List<SpawnEntry>();
+            var layout = new Layout(p, rng, stretch, arena, target);
             int total = p.boss ? Math.Max(3, (int)MathF.Round(p.enemyCount * BossPreWaveShare)) : p.enemyCount;
             int introLeft = p.newSymbols.Length > 0 ? IntroSolos * p.newSymbols.Length : 0;
+            int armoredIntroLeft = p.newArmored && !p.boss ? ArmoredIntro : 0;
             int introIndex = 0;
-            float gap = p.groupInterval * stretch;
-            var design = new PlayerModel(MathF.Max(p.strokeBudget, target.strokeTime), target.reactionTime);
-            float burstGap = MathF.Max(gap * BurstTightness, design.strokeTime * 1.05f);
-            float spawnDistance = arena.SpawnDistance;
-            float cursor = StartDelay + spawnDistance / p.speed;
-            var recentAngles = new List<float>();
             int made = 0;
 
             // Enemies are placed by when they reach the hero, so differences in speed never
             // pile arrivals up. A group with one shared symbol arrives together and falls to
-            // one stroke; other groups arrive one after another.
+            // one stroke; other groups arrive one after another. A wave comes from all around at
+            // once and is followed by a breather.
             while (made < total)
             {
-                int size = introLeft > 0 || solo ? 1 : 1 + rng.Range(0, p.maxGroupSize);
-                size = Math.Min(size, total - made);
-                bool shared = size > 1 && rng.Chance(SharedSymbolChance);
-                var sharedSymbol = PickSymbol(p, rng, null);
-                float baseAngle = PickAngle(rng, recentAngles);
-                float arrival = cursor;
-                int previousStrokes = 0;
-
-                for (int k = 0; k < size; k++)
+                if (introLeft > 0)
                 {
-                    SymbolId[] symbols;
-                    if (introLeft > 0)
-                    {
-                        symbols = new[] { p.newSymbols[introIndex % p.newSymbols.Length] };
-                        introIndex++;
-                        introLeft--;
-                    }
-                    else if (p.maxSymbolsPerEnemy >= 2 && rng.Chance(p.multiSymbolRatio))
-                    {
-                        symbols = PickSequence(p, rng, rng.Range(2, p.maxSymbolsPerEnemy + 1));
-                    }
-                    else
-                    {
-                        symbols = new[] { shared ? sharedSymbol : PickSymbol(p, rng, null) };
-                    }
-
-                    bool together = shared && symbols.Length == 1 && previousStrokes <= 1;
-                    if (k > 0 && !together)
-                        arrival += previousStrokes * burstGap;
-
-                    float angle = shared ? baseAngle + k * 360f / size : (k == 0 ? baseAngle : PickAngle(rng, recentAngles));
-                    angle = Wrap(angle);
-                    Remember(recentAngles, angle);
-                    float speed = FairSpeed(p.speed * (1f + rng.Range(-p.speedJitter, p.speedJitter)), angle, symbols.Length, arena, design);
-                    speed = Round(speed, 100f);
-                    spawns.Add(new SpawnEntry(arrival - spawnDistance / speed, symbols, Round(angle, 10f), speed));
-                    previousStrokes = together && k > 0 ? Math.Max(previousStrokes, 1) : symbols.Length;
+                    var symbol = p.newSymbols[introIndex % p.newSymbols.Length];
+                    introIndex++;
+                    introLeft--;
+                    layout.Single(new[] { symbol }, EnemyKind.Normal, EnemyMotion.Steady, p.speedJitter);
+                    made++;
+                    continue;
+                }
+                if (armoredIntroLeft > 0)
+                {
+                    armoredIntroLeft--;
+                    layout.Single(layout.ArmorPlates(), EnemyKind.Armored, EnemyMotion.Steady, 0f);
+                    made++;
+                    continue;
                 }
 
-                made += size;
-                cursor = arrival + previousStrokes * gap * rng.Range(0.85f, 1.15f);
+                if (p.armoredRatio > 0f && rng.Chance(p.armoredRatio))
+                {
+                    layout.Single(layout.ArmorPlates(), EnemyKind.Armored, EnemyMotion.Steady, 0f);
+                    made++;
+                    continue;
+                }
+
+                int left = total - made;
+                if (!solo && left >= 3 && p.waveChance > 0f && rng.Chance(p.waveChance))
+                {
+                    made += layout.Wave(Math.Min(left, rng.Range(3, Math.Max(3, p.waveSize) + 1)));
+                    continue;
+                }
+
+                int size = solo ? 1 : 1 + rng.Range(0, p.maxGroupSize);
+                made += layout.Group(Math.Min(size, left));
             }
 
+            var spawns = layout.Spawns;
             // Shift everything so the first enemy appears at MinSpawnTime; arrivals keep their spacing.
             float earliest = float.MaxValue;
             foreach (var s in spawns)
@@ -157,9 +161,203 @@ namespace MarkSlash.Stages
 
             var boss = new BossData();
             if (p.boss)
-                boss = BuildBoss(p, rng, stretch, cursor - spawnDistance / p.speed + 1f + shift, arena, target);
+                boss = BuildBoss(p, rng, stretch, layout.Cursor - arena.SpawnDistance / p.speed + 1f + shift, arena, target);
 
             return new StageContent(spawns, boss);
+        }
+
+        // Places enemies one beat after another, by the time each one reaches the hero.
+        class Layout
+        {
+            readonly DifficultyParams _p;
+            readonly StageRandom _rng;
+            readonly Arena _arena;
+            readonly PlayerModel _design;
+            readonly float _gap;
+            readonly float _burstGap;
+            readonly float _spawnDistance;
+            readonly List<float> _recentAngles = new List<float>();
+            readonly List<float> _arrivals = new List<float>();
+
+            public readonly List<SpawnEntry> Spawns = new List<SpawnEntry>();
+            public float Cursor;
+
+            public Layout(DifficultyParams p, StageRandom rng, float stretch, Arena arena, PlayerModel target)
+            {
+                _p = p;
+                _rng = rng;
+                _arena = arena;
+                _design = new PlayerModel(MathF.Max(p.strokeBudget, target.strokeTime), target.reactionTime);
+                _gap = p.groupInterval * stretch;
+                _burstGap = MathF.Max(_gap * BurstTightness, _design.strokeTime * 1.05f);
+                _spawnDistance = arena.SpawnDistance;
+                Cursor = StartDelay + _spawnDistance / p.speed;
+            }
+
+            public void Single(SymbolId[] symbols, EnemyKind kind, EnemyMotion motion, float spread)
+            {
+                float angle = PickAngles(new[] { Cursor }, false)[0];
+                Add(Cursor, symbols, angle, kind, motion, spread);
+                Advance(Cursor, symbols.Length);
+            }
+
+            public int Group(int size)
+            {
+                bool shared = size > 1 && (_p.symbols.Length == 1 || _rng.Chance(SharedSymbolChance));
+                var sharedSymbol = PickSymbol(_p, _rng, null);
+                float arrival = Cursor;
+                var plan = new List<(SymbolId[] symbols, EnemyKind kind)>();
+                for (int k = 0; k < size; k++)
+                {
+                    if (_p.maxSymbolsPerEnemy >= 2 && _rng.Chance(_p.multiSymbolRatio))
+                        plan.Add((PickSequence(_p, _rng, _rng.Range(2, _p.maxSymbolsPerEnemy + 1)), EnemyKind.Normal));
+                    else
+                        plan.Add((new[] { shared ? sharedSymbol : PickSymbol(_p, _rng, null) }, EnemyKind.Normal));
+                }
+
+                // Lone symbols the same as the one before arrive with it and fall to the same stroke.
+                var arrivals = new float[size];
+                int previousStrokes = 0;
+                for (int k = 0; k < size; k++)
+                {
+                    var symbols = plan[k].symbols;
+                    bool together = k > 0 && symbols.Length == 1 && plan[k - 1].symbols.Length == 1 &&
+                        plan[k - 1].symbols[0] == symbols[0] && plan[k].kind == EnemyKind.Normal && plan[k - 1].kind == EnemyKind.Normal;
+                    if (k > 0 && !together)
+                        arrival += previousStrokes * _burstGap;
+                    arrivals[k] = arrival;
+                    previousStrokes = together ? Math.Max(previousStrokes, 1) : symbols.Length;
+                }
+
+                var angles = PickAngles(arrivals, shared);
+                for (int k = 0; k < size; k++)
+                {
+                    var kind = plan[k].kind;
+                    Add(arrivals[k], plan[k].symbols, angles[k], kind, kind == EnemyKind.Armored ? EnemyMotion.Steady : PickMotion(), Spread);
+                }
+
+                Advance(arrival, previousStrokes);
+                return size;
+            }
+
+            // Angles for enemies arriving at the given times. Spread evenly around when they come
+            // together, otherwise each picked on its own, all clear of anything arriving nearby.
+            float[] PickAngles(float[] arrivals, bool even, float jitter = 0f)
+            {
+                int n = arrivals.Length;
+                var angles = new float[n];
+                float[] best = null;
+                float bestGap = -1f;
+                for (int tries = 0; tries < AngleTries; tries++)
+                {
+                    float baseAngle = _rng.Range(0f, 360f);
+                    float worst = float.MaxValue;
+                    for (int k = 0; k < n; k++)
+                    {
+                        angles[k] = even
+                            ? Wrap(baseAngle + k * 360f / n + (jitter > 0f ? _rng.Range(-jitter, jitter) : 0f))
+                            : (k == 0 ? baseAngle : _rng.Range(0f, 360f));
+                        worst = MathF.Min(worst, Clearance(angles[k], arrivals[k], angles, arrivals, k));
+                    }
+                    if (worst > bestGap)
+                    {
+                        bestGap = worst;
+                        best = (float[])angles.Clone();
+                    }
+                    if (worst >= MinAngleGap)
+                        break;
+                }
+                return best;
+            }
+
+            // Enemies from all around at once: either one symbol for all of them (one stroke takes
+            // the whole wave), or two symbols arriving one stroke apart. Speeds differ, so some
+            // come in fast and some slow, but they all close in together.
+            public int Wave(int size)
+            {
+                var first = PickSymbol(_p, _rng, null);
+                var second = PickSymbol(_p, _rng, first);
+                bool two = second != first && _rng.Chance(0.5f);
+                var arrivals = new float[size];
+                for (int k = 0; k < size; k++)
+                    arrivals[k] = Cursor + (two && k % 2 == 1 ? _burstGap : 0f);
+                var angles = PickAngles(arrivals, true, WaveAngleJitter);
+                float last = Cursor;
+                for (int k = 0; k < size; k++)
+                {
+                    bool late = two && k % 2 == 1;
+                    Add(arrivals[k], new[] { late ? second : first }, angles[k], EnemyKind.Normal, PickMotion(), MathF.Max(Spread, WaveSpread));
+                    last = MathF.Max(last, arrivals[k]);
+                }
+                Cursor = last + (two ? 2 : 1) * _gap * WaveBreather * _rng.Range(0.9f, 1.1f);
+                return size;
+            }
+
+            float Spread => MathF.Max(_p.speedJitter, _p.speedSpread);
+
+            void Advance(float arrival, int strokes)
+            {
+                Cursor = arrival + strokes * _gap * _rng.Range(0.85f, 1.15f);
+            }
+
+            EnemyMotion PickMotion()
+            {
+                float r = _rng.Value();
+                if (r < _p.rushRatio)
+                    return EnemyMotion.Rush;
+                if (r < _p.rushRatio + _p.swoopRatio)
+                    return EnemyMotion.Swoop;
+                return EnemyMotion.Steady;
+            }
+
+            public SymbolId[] ArmorPlates()
+            {
+                var plates = new SymbolId[ArmorLayers];
+                for (int i = 0; i < plates.Length; i++)
+                {
+                    var symbol = PickSymbol(_p, _rng, i > 0 ? plates[i - 1] : (SymbolId?)null);
+                    for (int tries = 0; tries < 8 && Array.IndexOf(plates, symbol, 0, i) >= 0 && _p.symbols.Length >= ArmorLayers; tries++)
+                        symbol = PickSymbol(_p, _rng, i > 0 ? plates[i - 1] : (SymbolId?)null);
+                    plates[i] = symbol;
+                }
+                return plates;
+            }
+
+            void Add(float arrival, SymbolId[] symbols, float angle, EnemyKind kind, EnemyMotion motion, float spread)
+            {
+                float speed = kind == EnemyKind.Armored
+                    ? _p.speed * ArmoredSpeed
+                    : _p.speed * (1f + spread * _rng.Range(-1f, 1f));
+                speed = Round(FairSpeed(speed, angle, symbols.Length, kind, motion, _arena, _design), 100f);
+                var entry = new SpawnEntry(0f, symbols, Round(angle, 10f), speed, kind, motion);
+                entry.time = arrival - Approach.TravelTime(entry, _spawnDistance, 0f);
+                Spawns.Add(entry);
+                _arrivals.Add(arrival);
+                Remember(_recentAngles, angle);
+            }
+
+            // Smallest angle to the last few angles, to anything already placed that arrives close
+            // to the same time, and to the earlier members of the same beat.
+            float Clearance(float angle, float arrival, float[] beat, float[] beatArrivals, int index)
+            {
+                float gap = 180f;
+                if (index == 0)
+                {
+                    foreach (float other in _recentAngles)
+                        gap = MathF.Min(gap, AngleGap(angle, other));
+                }
+                for (int i = 0; i < Spawns.Count; i++)
+                {
+                    if (MathF.Abs(_arrivals[i] - arrival) < NearArrival)
+                        gap = MathF.Min(gap, AngleGap(angle, Spawns[i].angle));
+                }
+                for (int i = 0; i < index; i++)
+                {
+                    if (MathF.Abs(beatArrivals[i] - arrival) < NearArrival)
+                        gap = MathF.Min(gap, AngleGap(angle, beat[i]));
+                }
+                return gap;
+            }
         }
 
         static BossData BuildBoss(DifficultyParams p, StageRandom rng, float stretch, float appearTime, Arena arena, PlayerModel target)
@@ -191,40 +389,27 @@ namespace MarkSlash.Stages
                 SymbolId[] symbols = p.maxSymbolsPerEnemy >= 2 && rng.Chance(p.multiSymbolRatio * 0.6f)
                     ? PickSequence(p, rng, 2)
                     : new[] { PickSymbol(p, rng, null) };
-                float speed = FairSpeed(p.speed * 0.9f * (1f + rng.Range(-p.speedJitter, p.speedJitter)), angle, symbols.Length, arena, design);
-                boss.summons.Add(new SpawnEntry(Round(first + step * i, 100f), symbols, Round(Wrap(angle), 10f), Round(speed, 100f)));
+                var motion = rng.Chance(p.rushRatio * 0.5f) ? EnemyMotion.Rush : EnemyMotion.Steady;
+                float spread = MathF.Max(p.speedJitter, p.speedSpread * 0.5f);
+                float speed = FairSpeed(p.speed * 0.9f * (1f + rng.Range(-spread, spread)), angle, symbols.Length, EnemyKind.Normal, motion, arena, design);
+                boss.summons.Add(new SpawnEntry(Round(first + step * i, 100f), symbols, Round(Wrap(angle), 10f), Round(speed, 100f), EnemyKind.Normal, motion));
             }
             return boss;
         }
 
         // Slows an enemy down so that it stays on screen long enough for all of its strokes, plus
-        // one stroke the player may already be in the middle of when it appears.
-        static float FairSpeed(float speed, float angle, int symbolCount, Arena arena, PlayerModel target)
+        // one stroke the player may already be in the middle of when it appears. A rush wind-up
+        // counts as time on screen.
+        static float FairSpeed(float speed, float angle, int symbolCount, EnemyKind kind, EnemyMotion motion, Arena arena, PlayerModel target)
         {
-            float onScreen = arena.EdgeDistance(angle) - arena.EnemyContactDistance;
+            if (kind == EnemyKind.Armored)
+                motion = EnemyMotion.Steady;
+            float edge = arena.EdgeDistance(angle);
+            float hold = edge > Approach.Split(motion) ? Approach.Holds(motion) : 0f;
+            float atUnitSpeed = new Approach(motion, 1f, edge).TimeTo(arena.ContactDistance(kind)) - hold;
             float needed = (symbolCount + 1) * target.strokeTime + target.reactionTime + FairSpeedMargin;
-            return MathF.Max(MinSpeed, MathF.Min(speed, onScreen / needed));
-        }
-
-        static float PickAngle(StageRandom rng, List<float> recent)
-        {
-            float angle = 0f;
-            for (int i = 0; i < 12; i++)
-            {
-                angle = rng.Range(0f, 360f);
-                bool clear = true;
-                foreach (float other in recent)
-                {
-                    if (AngleGap(angle, other) < MinAngleGap)
-                    {
-                        clear = false;
-                        break;
-                    }
-                }
-                if (clear)
-                    break;
-            }
-            return angle;
+            float limit = atUnitSpeed / MathF.Max(0.1f, needed - hold);
+            return MathF.Max(MinSpeed, MathF.Min(speed, limit));
         }
 
         static void Remember(List<float> recent, float angle)

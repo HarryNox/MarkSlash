@@ -31,6 +31,7 @@ namespace MarkSlash.Editor
         const string SoundsPath = DataDir + "/Sounds.asset";
         const string EffectsPath = DataDir + "/Effects.asset";
         const string EnemyPrefabPath = PrefabDir + "/Enemy.prefab";
+        const string ArmoredEnemyPrefabPath = PrefabDir + "/ArmoredEnemy.prefab";
         const string BossPrefabPath = PrefabDir + "/Boss.prefab";
         const string DifficultyPath = DataDir + "/Difficulty.asset";
         const string DatabasePath = DataDir + "/StageDatabase.asset";
@@ -95,6 +96,18 @@ namespace MarkSlash.Editor
             Debug.Log($"Stages 1-{DifficultyModel.FixedStageCount}: {report}");
         }
 
+        // Puts the difficulty settings back to the defaults in DifficultyModel, then writes the
+        // stages again. Stages marked hand tuned are still kept.
+        [MenuItem("Tools/MarkSlash/Reset Difficulty To Defaults (regenerates stages)")]
+        public static void ResetDifficulty()
+        {
+            var settings = LoadOrCreate<DifficultySettings>(DifficultyPath);
+            settings.ResetToDefaults();
+            EditorUtility.SetDirty(settings);
+            AssetDatabase.SaveAssets();
+            GenerateStages();
+        }
+
         [MenuItem("Tools/MarkSlash/Rebuild Scenes (overwrites)")]
         public static void RebuildAll()
         {
@@ -104,6 +117,7 @@ namespace MarkSlash.Editor
             var unlit = AssetDatabase.LoadAssetAtPath<Material>(UnlitMaterialPath);
             CreateSlotAssets();
             CreateEnemyPrefab(circle, unlit);
+            CreateArmoredEnemyPrefab(circle, unlit);
             CreateBossPrefab(circle, unlit);
             AssetDatabase.SaveAssets();
             BuildScene(circle, unlit);
@@ -133,8 +147,11 @@ namespace MarkSlash.Editor
             AssetDatabase.SaveAssets();
         }
 
+        // -resetDifficulty puts the difficulty settings back to the defaults first.
         public static void RebuildAllBatch()
         {
+            if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-resetDifficulty") >= 0)
+                ResetDifficulty();
             RebuildAll();
             EditorApplication.Exit(0);
         }
@@ -183,6 +200,55 @@ namespace MarkSlash.Editor
             SetField(enemy, "body", body);
 
             PrefabUtility.SaveAsPrefabAsset(go, EnemyPrefabPath);
+            Object.DestroyImmediate(go);
+        }
+
+        // Bigger and dark, ringed by one octagon per plate. Only the outer plate's symbol shows.
+        static void CreateArmoredEnemyPrefab(Sprite circle, Material unlit)
+        {
+            EnsureFolder(PrefabDir);
+            var go = new GameObject("Armored Enemy");
+            var body = CreateBody(go.transform, circle, unlit, 1.24f, 10);
+            body.color = new Color(0.32f, 0.35f, 0.42f);
+
+            var platesGo = new GameObject("Plates");
+            platesGo.transform.SetParent(go.transform, false);
+            var plates = new Renderer[StageGenerator.ArmorLayers];
+            for (int i = 0; i < plates.Length; i++)
+            {
+                var ring = new GameObject($"Plate {i + 1}");
+                ring.transform.SetParent(platesGo.transform, false);
+                var line = CreateLine(ring, unlit, 0.11f, new Color(0.82f, 0.86f, 0.94f), 9);
+                line.useWorldSpace = false;
+                line.loop = true;
+                line.numCapVertices = 0;
+                line.numCornerVertices = 0;
+                const int sides = 8;
+                float r = 0.74f + 0.15f * i;
+                line.positionCount = sides;
+                for (int k = 0; k < sides; k++)
+                {
+                    float a = (k + 0.5f) * Mathf.PI * 2f / sides;
+                    line.SetPosition(k, new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f) * r);
+                }
+                plates[i] = line;
+            }
+            var armor = platesGo.AddComponent<ArmorView>();
+            SetField(armor, "plates", plates);
+
+            var queue = CreateSymbolQueue(go.transform, unlit, 0.72f, 0.1f, 0.3f, 0.05f, 11,
+                new Vector2(0f, -1.25f), 0.42f, 0);
+            var next = queue.transform.Find("Next").GetComponent<LineRenderer>();
+            next.startColor = Color.white;
+            next.endColor = Color.white;
+
+            var enemy = go.AddComponent<Enemy>();
+            SetField(enemy, "symbols", queue);
+            SetField(enemy, "radius", 0.62f);
+            SetField(enemy, "body", body);
+            SetField(enemy, "armor", armor);
+
+            PrefabUtility.SaveAsPrefabAsset(go, ArmoredEnemyPrefabPath);
             Object.DestroyImmediate(go);
         }
 
@@ -277,13 +343,14 @@ namespace MarkSlash.Editor
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
             var enemyPrefab = AssetDatabase.LoadAssetAtPath<Enemy>(EnemyPrefabPath);
+            var armoredPrefab = AssetDatabase.LoadAssetAtPath<Enemy>(ArmoredEnemyPrefabPath);
             var bossPrefab = AssetDatabase.LoadAssetAtPath<Boss>(BossPrefabPath);
             var theme = AssetDatabase.LoadAssetAtPath<Theme>(ThemePath);
             var sounds = AssetDatabase.LoadAssetAtPath<SoundSet>(SoundsPath);
             var effectSet = AssetDatabase.LoadAssetAtPath<EffectSet>(EffectsPath);
             circle = AssetDatabase.LoadAssetAtPath<Sprite>(CirclePath);
             unlit = AssetDatabase.LoadAssetAtPath<Material>(UnlitMaterialPath);
-            if (enemyPrefab == null || bossPrefab == null || theme == null || sounds == null || effectSet == null || circle == null)
+            if (enemyPrefab == null || armoredPrefab == null || bossPrefab == null || theme == null || sounds == null || effectSet == null || circle == null)
                 throw new System.InvalidOperationException("Generated assets are missing");
 
             var camera = CreateCameras();
@@ -343,6 +410,7 @@ namespace MarkSlash.Editor
             SetField(controller, "gameCamera", camera);
             SetField(controller, "hero", hero);
             SetField(controller, "enemyPrefab", enemyPrefab);
+            SetField(controller, "armoredPrefab", armoredPrefab);
             SetField(controller, "bossPrefab", bossPrefab);
             SetField(controller, "enemyRoot", enemyRoot);
             SetField(controller, "strokeInput", strokeInput);
@@ -492,6 +560,10 @@ namespace MarkSlash.Editor
                 "Draw an enemy's symbol anywhere to defeat it.\nEnemies slow down while you draw.", 28, TextAnchor.UpperCenter,
                 top, new Vector2(0f, -70f), new Vector2(680f, 90f)));
             rules.gameObject.SetActive(false);
+            var armorText = OnBackground(CreateText(tutorialText.transform, resources, "Armor",
+                "Armored: each stroke breaks one plate.\nThe next symbol shows when a plate breaks.", 28, TextAnchor.UpperCenter,
+                top, new Vector2(0f, -70f), new Vector2(680f, 90f)));
+            armorText.gameObject.SetActive(false);
             tutorial.SetActive(false);
 
             var center = new Vector2(0.5f, 0.5f);
@@ -523,6 +595,7 @@ namespace MarkSlash.Editor
             SetField(hud, "bossLabel", bossLabel);
             SetField(hud, "tutorialPanel", tutorial);
             SetField(hud, "tutorialRules", rules.gameObject);
+            SetField(hud, "tutorialArmor", armorText.gameObject);
             SetField(hud, "gameOverPanel", gameOver);
             SetField(hud, "clearPanel", clear);
             SetField(hud, "pausePanel", pause);

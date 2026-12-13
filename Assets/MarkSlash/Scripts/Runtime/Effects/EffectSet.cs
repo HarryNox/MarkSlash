@@ -12,6 +12,7 @@ namespace MarkSlash.Effects
         BossDefeat,
         Damage,
         StageClear,
+        ArmorBreak,
     }
 
     [CreateAssetMenu(menuName = "MarkSlash/Effect Set", fileName = "Effects")]

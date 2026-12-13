@@ -1,5 +1,6 @@
 using MarkSlash.Scoring;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace MarkSlash.Tests
 {
@@ -155,6 +156,24 @@ namespace MarkSlash.Tests
             Assert.AreEqual(3, StarRating.ForClear(5, 3));
             Assert.AreEqual(3, StarRating.ForClear(5, 5), "full HP is three stars whatever the maximum");
             Assert.AreEqual(2, StarRating.ForClear(4, 5));
+        }
+            // Breaking a plate is a hit, worth less than a defeat; the last plate defeats the enemy
+        // for more than a plain enemy. Partly cleared multi-symbol enemies stay outside the combo.
+        [Test]
+        public void ArmorPlatesAreHits()
+        {
+            var keeper = NewKeeper();
+            var rules = keeper.Rules;
+            var first = keeper.AddStroke(0f, new StrokeHits { enemiesDefeated = 1, armorBroken = 2 });
+            Assert.AreEqual(3, first.Hits);
+            Assert.AreEqual(3, first.Combo);
+            Assert.AreEqual(rules.enemyPoints + Mathf.RoundToInt(rules.armorPoints * 1.1f) + Mathf.RoundToInt(rules.armorPoints * 1.2f), first.Points);
+
+            var last = keeper.AddStroke(1f, new StrokeHits { armoredDefeated = 1, symbolsCleared = 1 });
+            Assert.AreEqual(4, last.Combo);
+            Assert.AreEqual(Mathf.RoundToInt(rules.armoredEnemyPoints * 1.3f) + rules.symbolPoints, last.Points);
+            Assert.Greater(rules.armoredEnemyPoints, rules.enemyPoints);
+            Assert.Less(rules.armorPoints, rules.enemyPoints);
         }
     }
 }

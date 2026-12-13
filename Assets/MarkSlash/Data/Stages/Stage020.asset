@@ -13,42 +13,92 @@ MonoBehaviour:
   m_Name: Stage020
   m_EditorClassIdentifier: MarkSlash.Runtime::MarkSlash.Stages.StageData
   handTuned: 0
-  generatedFingerprint: bdda903091953b31
+  generatedFingerprint: 29a05495f504d41f
   spawns:
   - time: 0.5
-    symbols: 04000000
-    angle: 279.8
-    speed: 0.88
-  - time: 5.4
     symbols: 01000000
-    angle: 336.1
-    speed: 1.19
-  - time: 6.12
-    symbols: 00000000
-    angle: 62.3
-    speed: 1.01
-  - time: 6.65
+    angle: 127.9
+    speed: 1.14
+    kind: 0
+    motion: 0
+  - time: 0.75
+    symbols: 02000000
+    angle: 273.7
+    speed: 1.04
+    kind: 0
+    motion: 0
+  - time: 1.72
     symbols: 06000000
-    angle: 102.9
-    speed: 0.89
-  - time: 12.38
+    angle: 336.1
+    speed: 1.65
+    kind: 0
+    motion: 0
+  - time: 3.73
+    symbols: 06000000
+    angle: 158.1
+    speed: 1.22
+    kind: 0
+    motion: 0
+  - time: 4.62
+    symbols: 02000000
+    angle: 34.7
+    speed: 1.72
+    kind: 0
+    motion: 0
+  - time: 6.17
+    symbols: 02000000
+    angle: 97.2
+    speed: 1.04
+    kind: 0
+    motion: 0
+  - time: 7.03
+    symbols: 02000000
+    angle: 337.4
+    speed: 1.14
+    kind: 0
+    motion: 0
+  - time: 8.89
+    symbols: 02000000
+    angle: 229.8
+    speed: 1.44
+    kind: 0
+    motion: 0
+  - time: 9.98
+    symbols: 0100000002000000
+    angle: 139.5
+    speed: 1.14
+    kind: 0
+    motion: 0
+  - time: 11.27
+    symbols: 04000000
+    angle: 179.6
+    speed: 1.6
+    kind: 0
+    motion: 0
+  - time: 13.58
     symbols: 00000000
-    angle: 214.6
-    speed: 1.27
-  - time: 12.44
-    symbols: 00000000
-    angle: 34.6
-    speed: 1.28
+    angle: 319.5
+    speed: 1.21
+    kind: 0
+    motion: 0
+  - time: 14.58
+    symbols: 06000000
+    angle: 64.3
+    speed: 1.18
+    kind: 0
+    motion: 0
   boss:
     enabled: 1
-    appearTime: 14.96
+    appearTime: 18.01
     angle: 0
-    symbols: 06000000040000000000000005000000060000000300000006000000
+    symbols: 04000000060000000300000004000000000000000200000004000000
     speed: 0.32
     knockback: 1
     summons:
     - time: 2.5
-      symbols: 02000000
-      angle: 271.5
-      speed: 0.87
+      symbols: 04000000
+      angle: 58.8
+      speed: 1.26
+      kind: 0
+      motion: 0
     summonCycle: 7.62

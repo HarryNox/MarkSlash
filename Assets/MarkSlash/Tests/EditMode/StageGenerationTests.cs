@@ -94,9 +94,17 @@ namespace MarkSlash.Tests
                 var result = StageSimulator.Simulate(content, PlayerModel.Reference, arena);
                 if (!result.Flawless)
                     failures.Add($"stage {n}: {result}");
-                var onTall = StageSimulator.Simulate(content.FitTo(arena, tall), PlayerModel.Reference, tall);
+                var fitted = content.FitTo(arena, tall);
+                var onTall = StageSimulator.Simulate(fitted, PlayerModel.Reference, tall);
                 if (!onTall.Flawless)
                     failures.Add($"stage {n} at 20:9: {onTall}");
+                // From where the game starts the stage clock, on both shapes.
+                var fromStart = StageSimulator.Simulate(content, PlayerModel.Reference, arena, content.StartTime(arena));
+                if (!fromStart.Flawless)
+                    failures.Add($"stage {n} from the start time: {fromStart}");
+                var tallFromStart = StageSimulator.Simulate(fitted, PlayerModel.Reference, tall, fitted.StartTime(tall));
+                if (!tallFromStart.Flawless)
+                    failures.Add($"stage {n} at 20:9 from the start time: {tallFromStart}");
             }
             TestContext.WriteLine($"{checkedCount} stages in {watch.Elapsed.TotalSeconds:0.0}s (full: {full}). Attempts needed: " +
                 string.Join(", ", attemptCounts.OrderBy(kv => kv.Key).Select(kv => $"{kv.Key}x{kv.Value}")));
@@ -208,6 +216,15 @@ namespace MarkSlash.Tests
                 Assert.LessOrEqual(p.multiSymbolRatio, rules.multiSymbolRatioMax);
                 Assert.LessOrEqual(p.maxSymbolsPerEnemy, (int)rules.maxSymbolsPerEnemyMax);
                 Assert.GreaterOrEqual(p.strokeBudget, PlayerModel.GeneratorTarget.strokeTime);
+                Assert.AreEqual(far[0].rushRatio, p.rushRatio);
+                Assert.AreEqual(far[0].waveSize, p.waveSize);
+                Assert.LessOrEqual(p.speedSpread, rules.speedSpreadMax);
+                Assert.LessOrEqual(p.rushRatio, rules.rushRatioMax);
+                Assert.LessOrEqual(p.swoopRatio, rules.swoopRatioMax);
+                Assert.LessOrEqual(p.armoredRatio, rules.armoredRatioMax);
+                Assert.LessOrEqual(p.waveChance, rules.waveChanceMax);
+                Assert.LessOrEqual(p.waveSize, (int)rules.waveSizeMax);
+                Assert.IsFalse(p.newArmored);
                 CollectionAssert.IsEmpty(p.newSymbols);
                 Assert.AreEqual(8, p.symbols.Length);
             }
@@ -282,6 +299,13 @@ namespace MarkSlash.Tests
                 Assert.AreEqual(b.maxSymbolsPerEnemy, a.maxSymbolsPerEnemy, $"stage {n}");
                 Assert.AreEqual(b.strokeBudget, a.strokeBudget, 1e-3f, $"stage {n}");
                 Assert.AreEqual(b.bossHp, a.bossHp, $"stage {n}");
+                Assert.AreEqual(b.speedSpread, a.speedSpread, 1e-3f, $"stage {n}");
+                Assert.AreEqual(b.rushRatio, a.rushRatio, 1e-3f, $"stage {n}");
+                Assert.AreEqual(b.swoopRatio, a.swoopRatio, 1e-3f, $"stage {n}");
+                Assert.AreEqual(b.armoredRatio, a.armoredRatio, 1e-3f, $"stage {n}");
+                Assert.AreEqual(b.newArmored, a.newArmored, $"stage {n}");
+                Assert.AreEqual(b.waveChance, a.waveChance, 1e-3f, $"stage {n}");
+                Assert.AreEqual(b.waveSize, a.waveSize, $"stage {n}");
                 CollectionAssert.AreEqual(b.symbols, a.symbols, $"stage {n}");
             }
         }
@@ -353,6 +377,32 @@ namespace MarkSlash.Tests
             Assert.AreEqual(0f, new StageContent(new[] { new SpawnEntry(9999f, new SymbolId[0], 0f, 0.1f) }, null).StartTime(arena));
         }
 
+        // On a tall screen an early enemy is sent before 0 and the whole stage is pushed back.
+        // The clock may then start before 0 by the push, so the lead-in stays LeadIn long.
+        [Test]
+        public void PushedBackStageStillShowsItsFirstEnemyAfterTheLeadIn()
+        {
+            var designed = Arena.Reference;
+            var tall = Arena.TallReference;
+            var stage = new StageContent(new[]
+            {
+                new SpawnEntry(0.5f, SymbolId.Horizontal, 25f, 1.1f),
+                new SpawnEntry(2f, SymbolId.Horizontal, 196f, 1.1f),
+            }, null);
+            Assert.AreEqual(0f, stage.Delay);
+            var fitted = stage.FitTo(designed, tall);
+            Assert.Greater(fitted.Delay, 0.5f);
+            Assert.AreEqual(0f, fitted.Spawns[0].time, 1e-4f, "the first enemy now starts at 0");
+
+            float start = fitted.StartTime(tall);
+            Assert.Less(start, 0f);
+            Assert.GreaterOrEqual(start, -fitted.Delay);
+            var run = StageSimulator.Simulate(fitted, PlayerModel.Reference, tall, start);
+            Assert.IsTrue(run.Flawless);
+            Assert.AreEqual(StageContent.LeadIn, run.firstSeen - start, 2f * StageSimulator.TimeStep);
+
+        }
+
         [Test]
         public void StageClockNeverStartsPastTheBoss()
         {
@@ -419,6 +469,117 @@ namespace MarkSlash.Tests
             boss.symbols = Enumerable.Repeat(SymbolId.V, 1).Concat(Enumerable.Range(0, 30).Select(i => i % 2 == 0 ? SymbolId.Z : SymbolId.V)).ToList();
             var lost = StageSimulator.Simulate(new StageContent(new SpawnEntry[0], boss), PlayerModel.Reference, Arena.Reference);
             Assert.IsFalse(lost.cleared);
+        }
+
+        // Moving an enemy step by step takes as long as the travel time the generator plans with.
+        [Test]
+        public void ApproachTakesItsPlannedTime()
+        {
+            var arena = Arena.Reference;
+            foreach (EnemyMotion motion in System.Enum.GetValues(typeof(EnemyMotion)))
+            {
+                var entry = new SpawnEntry(0f, new[] { SymbolId.V }, 0f, 1.2f, EnemyKind.Normal, motion);
+                float planned = Approach.TravelTime(entry, arena.SpawnDistance, arena.EnemyContactDistance);
+                var approach = Approach.Start(entry, arena.SpawnDistance);
+                float t = 0f;
+                bool woundUp = false, charged = false;
+                float topSpeed = 0f;
+                while (approach.Distance > arena.EnemyContactDistance && t < 60f)
+                {
+                    approach.Advance(StageSimulator.TimeStep);
+                    t += StageSimulator.TimeStep;
+                    woundUp |= approach.IsWindingUp;
+                    charged |= approach.IsCharging;
+                    topSpeed = Mathf.Max(topSpeed, approach.Speed);
+                }
+                Assert.AreEqual(planned, t, 2f * StageSimulator.TimeStep, motion.ToString());
+                Assert.AreEqual(motion == EnemyMotion.Rush, woundUp, $"{motion} winds up");
+                Assert.AreEqual(motion == EnemyMotion.Rush, charged, $"{motion} charges");
+                Assert.AreEqual(Approach.TopSpeed(entry), topSpeed, 1e-4f, motion.ToString());
+            }
+
+            float steady = Approach.TravelTime(new SpawnEntry(0f, SymbolId.V, 0f, 1.2f), arena.SpawnDistance, arena.EnemyContactDistance);
+            // From just outside the stop it still winds up; from the stop itself it is already past it.
+            float rush = Approach.TravelTime(new SpawnEntry(0f, SymbolId.V, 0f, 1.2f, EnemyMotion.Rush), Approach.RushStop + 1e-3f, arena.EnemyContactDistance);
+            Assert.AreEqual(Approach.RushWindup + (Approach.RushStop - arena.EnemyContactDistance) / (1.2f * Approach.RushCharge), rush, 2e-3f);
+            Assert.Less(rush - Approach.RushWindup, (Approach.RushStop - arena.EnemyContactDistance) / 1.2f / 3f, "the charge is fast");
+            Assert.Greater(steady, 0f);
+
+            // Starting part way (as when the stage clock starts late) lands where walking would have.
+            var rushEntry = new SpawnEntry(0f, SymbolId.V, 0f, 1.2f, EnemyMotion.Rush);
+            var walked = Approach.Start(rushEntry, arena.SpawnDistance);
+            for (int i = 0; i < 400; i++)
+                walked.Advance(StageSimulator.TimeStep);
+            var jumped = Approach.Start(rushEntry, arena.SpawnDistance);
+            jumped.Advance(400 * StageSimulator.TimeStep);
+            Assert.AreEqual(walked.Distance, jumped.Distance, 1e-3f);
+        }
+
+        [Test]
+        public void ArmoredEnemiesAreSteadyAndRecoil()
+        {
+            var arena = Arena.Reference;
+            var entry = new SpawnEntry(0f, new[] { SymbolId.V, SymbolId.Z, SymbolId.Circle }, 90f, 0.7f, EnemyKind.Armored, EnemyMotion.Rush);
+            var approach = Approach.Start(entry, 3f);
+            Assert.AreEqual(EnemyMotion.Steady, approach.Motion, "armored enemies never rush or swoop");
+
+            approach.Recoil(arena.armorKnockback, arena.armorStagger, arena.RecoilLimit(90f));
+            Assert.AreEqual(3f + arena.armorKnockback, approach.Distance, 1e-4f);
+            Assert.IsTrue(approach.IsStalled);
+            Assert.AreEqual(0f, approach.Speed);
+            approach.Advance(arena.armorStagger * 0.5f);
+            Assert.AreEqual(3f + arena.armorKnockback, approach.Distance, 1e-4f, "held in place while staggered");
+            approach.Advance(arena.armorStagger);
+            Assert.IsFalse(approach.IsStalled);
+            Assert.Less(approach.Distance, 3f + arena.armorKnockback);
+
+            // Never pushed off screen.
+            var edge = Approach.Start(entry, arena.RecoilLimit(90f) - 0.1f);
+            edge.Recoil(arena.armorKnockback, arena.armorStagger, arena.RecoilLimit(90f));
+            Assert.AreEqual(arena.RecoilLimit(90f), edge.Distance, 1e-4f);
+        }
+
+        [Test]
+        public void SimulatorBreaksArmorPlateByPlate()
+        {
+            var spawns = new[]
+            {
+                new SpawnEntry(0f, new[] { SymbolId.V, SymbolId.Z, SymbolId.Circle }, 0f, 0.7f, EnemyKind.Armored),
+                new SpawnEntry(0f, SymbolId.V, 180f, 0.9f),
+            };
+            var result = StageSimulator.Simulate(new StageContent(spawns, null), PlayerModel.Reference, Arena.Reference);
+            Assert.IsTrue(result.Flawless, result.ToString());
+            Assert.AreEqual(3, result.strokes, "one V for the outer plate and the lone V, then Z and Circle");
+
+            // Without the recoil the same armored enemy, fast enough, would reach the hero first.
+            var fast = new[] { new SpawnEntry(0f, new[] { SymbolId.V, SymbolId.Z, SymbolId.Circle }, 90f, 1.6f, EnemyKind.Armored) };
+            var hurried = StageSimulator.Simulate(new StageContent(fast, null), new PlayerModel(1.5f, 0.3f), Arena.Reference);
+            var plain = new[] { new SpawnEntry(0f, new[] { SymbolId.V, SymbolId.Z, SymbolId.Circle }, 90f, 1.6f) };
+            var multi = StageSimulator.Simulate(new StageContent(plain, null), new PlayerModel(1.5f, 0.3f), Arena.Reference);
+            Assert.Greater(hurried.duration, multi.duration, "each broken plate buys time");
+        }
+
+        [Test]
+        public void KindAndMotionChangeTheFingerprint()
+        {
+            var plain = new StageContent(new[] { new SpawnEntry(1f, SymbolId.V, 10f, 1f) }, null).Fingerprint();
+            var rush = new StageContent(new[] { new SpawnEntry(1f, SymbolId.V, 10f, 1f, EnemyMotion.Rush) }, null).Fingerprint();
+            var armored = new StageContent(new[] { new SpawnEntry(1f, new[] { SymbolId.V }, 10f, 1f, EnemyKind.Armored) }, null).Fingerprint();
+            CollectionAssert.AllItemsAreUnique(new[] { plain, rush, armored });
+        }
+
+        [Test]
+        public void PaceAndArmorComeInOnTheirStages()
+        {
+            for (int n = 1; n <= 130; n++)
+            {
+                var p = DifficultyModel.EvaluateDefault(n);
+                Assert.AreEqual(n >= 15, p.armoredRatio > 0f, $"stage {n} armored");
+                Assert.AreEqual(n == 15, p.newArmored, $"stage {n}");
+                Assert.AreEqual(n >= 18, p.waveChance > 0f, $"stage {n} waves");
+                Assert.AreEqual(n >= 21, p.rushRatio > 0f, $"stage {n} rush");
+                Assert.AreEqual(n >= 25, p.swoopRatio > 0f, $"stage {n} swoop");
+            }
         }
     }
 }

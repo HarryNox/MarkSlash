@@ -31,3 +31,6 @@ MonoBehaviour:
   - cue: 5
     prefab: {fileID: 0}
     lifetime: 2
+  - cue: 6
+    prefab: {fileID: 0}
+    lifetime: 2

@@ -147,6 +147,16 @@ namespace MarkSlash.Tests
             }
         }
 
+        // Checks every frame (a test player only looks between strokes) and takes the screenshot
+        // the first time the condition holds. Run it with _game.StartCoroutine next to the play.
+        protected IEnumerator CaptureWhen(string name, System.Func<bool> when, System.Action taken)
+        {
+            while (!when())
+                yield return null;
+            taken();
+            yield return Screenshots.Capture(_camera, name, 720, 1280);
+        }
+
         protected bool OnScreen(Vector3 world)
         {
             var v = _camera.WorldToViewportPoint(world);
@@ -169,7 +179,7 @@ namespace MarkSlash.Tests
                 {
                     if (e == null || !OnScreen(e.transform.position))
                         continue;
-                    float slack = (Vector3.Distance(e.transform.position, center) - e.Radius) / Mathf.Max(0.01f, e.Speed) - e.Remaining.Count;
+                    float slack = e.TimeToReach(_game.Hero.Radius + e.Radius) - e.Remaining.Count;
                     if (slack < best)
                     {
                         best = slack;

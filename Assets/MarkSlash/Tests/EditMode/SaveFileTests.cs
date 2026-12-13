@@ -253,5 +253,22 @@ namespace MarkSlash.Tests
             SaveFile.ReplaceByMove(tmp, _path, SaveFile.BackupPath(_path));
             Assert.AreEqual(5, PlayerProgress.Load(_path).UnlockedThrough, "works without an old save too");
         }
+            [Test]
+        public void ExplanationsSeenAreKeptAndFilesWithoutThemStillLoad()
+        {
+            WriteRaw(_path, "{\"version\":1,\"stages\":[],\"tutorialsSeen\":[\"V\"],\"maxReachedStage\":1}");
+            var old = PlayerProgress.Load(_path);
+            Assert.AreEqual(LoadStatus.Loaded, old.LoadStatus, "a save from before explanations were kept loads as it is");
+            Assert.IsFalse(old.HasSeenIntro(PlayerProgress.ArmoredIntro));
+            CollectionAssert.AreEqual(new[] { "V" }, old.Data.tutorialsSeen);
+
+            Assert.IsTrue(old.MarkIntroSeen(PlayerProgress.ArmoredIntro));
+            Assert.IsFalse(old.MarkIntroSeen(PlayerProgress.ArmoredIntro));
+            old.Save();
+            Assert.IsTrue(PlayerProgress.Load(_path).HasSeenIntro(PlayerProgress.ArmoredIntro));
+
+            WriteRaw(_path, "{\"version\":1,\"introsSeen\":[\"Armored\",\"Nope\",\"Armored\",\"\"]}");
+            CollectionAssert.AreEqual(new[] { "Armored" }, PlayerProgress.Load(_path).Data.introsSeen);
+        }
     }
 }

@@ -212,6 +212,11 @@ namespace MarkSlash.Tests
             yield return TakeHit();
             CollectionAssert.AreEqual(new[] { SoundCue.Damage }, played);
 
+            _game.SpawnAt(new[] { SymbolId.V, SymbolId.Horizontal, SymbolId.V }, new Vector3(0f, 5f), 0f, EnemyKind.Armored);
+            played.Clear();
+            yield return DrawSymbol(SymbolId.V);
+            CollectionAssert.AreEqual(new[] { SoundCue.StrokeStart, SoundCue.RecognizeSuccess, SoundCue.ArmorBreak }, played, "a plate breaks");
+
             played.Clear();
             yield return Click("Canvas/Safe Area/Pause Button");
             CollectionAssert.AreEqual(new[] { SoundCue.Button }, played);
@@ -319,6 +324,12 @@ namespace MarkSlash.Tests
             Assert.IsTrue(spawned.All(s => s.go == null), "effects are removed after their lifetime");
 
             spawned.Clear();
+            var armored = _game.SpawnAt(new[] { SymbolId.Horizontal, SymbolId.V, SymbolId.Horizontal }, new Vector3(3f, 0f), 0f, EnemyKind.Armored);
+            yield return DrawSymbol(SymbolId.Horizontal);
+            Assert.AreEqual(EffectCue.ArmorBreak, spawned.Single().cue);
+            Assert.Less(Vector3.Distance(spawned[0].at, armored.transform.position), 0.01f, "where the armored enemy is after the knockback");
+
+            spawned.Clear();
             yield return TakeHit();
             Assert.AreEqual(EffectCue.Damage, spawned.Single().cue);
             Assert.Less(spawned[0].at.magnitude, 0.01f, "at the hero");
@@ -377,6 +388,14 @@ namespace MarkSlash.Tests
             Assert.AreSame(symbolSprite, symbolRenderer.sprite);
             Assert.IsTrue(withLine.transform.Find("Symbols/Next").GetComponent<LineRenderer>().enabled, "symbols without a sprite keep the lines");
             yield return Screenshots.Capture(_camera, "theme_swapped", 720, 1280);
+
+            // Armored enemies use the enemy body until the theme gives them their own.
+            var armoredDefault = _game.SpawnAt(new[] { SymbolId.V, SymbolId.Horizontal, SymbolId.V }, new Vector3(-2f, -3f), 0f, Stages.EnemyKind.Armored);
+            Assert.AreSame(enemySprite, armoredDefault.Body.sprite);
+            var armoredSprite = MakeSprite(new Color(0.3f, 0.3f, 0.35f));
+            theme.Set(ThemeSlot.ArmoredEnemy, armoredSprite);
+            var armoredThemed = _game.SpawnAt(new[] { SymbolId.V, SymbolId.Horizontal, SymbolId.V }, new Vector3(2f, -3f), 0f, Stages.EnemyKind.Armored);
+            Assert.AreSame(armoredSprite, armoredThemed.Body.sprite);
 
             UseStage(BossStage(SymbolId.V, SymbolId.V), SymbolId.Horizontal, SymbolId.V);
             yield return null;

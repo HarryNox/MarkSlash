@@ -16,6 +16,8 @@ namespace MarkSlash.UI
         [SerializeField] GameObject tutorialPanel;
         [Tooltip("Explains the rules on the very first tutorial.")]
         [SerializeField] GameObject tutorialRules;
+        [Tooltip("Explains armored enemies the first time they come.")]
+        [SerializeField] GameObject tutorialArmor;
         [SerializeField] GameObject gameOverPanel;
         [SerializeField] GameObject clearPanel;
         [SerializeField] GameObject pausePanel;
@@ -164,13 +166,15 @@ namespace MarkSlash.UI
 
         public string BossText => bossLabel != null && bossLabel.gameObject.activeSelf ? bossLabel.text : null;
 
-        public void ShowTutorial(bool visible, bool explainRules)
+        public void ShowTutorial(bool visible, bool explainRules, bool explainArmor = false)
         {
             SetActive(tutorialPanel, visible);
             SetActive(tutorialRules, visible && explainRules);
+            SetActive(tutorialArmor, visible && explainArmor);
         }
 
         public bool RulesShown => tutorialRules != null && tutorialRules.activeInHierarchy;
+        public bool ArmorExplained => tutorialArmor != null && tutorialArmor.activeInHierarchy;
         public void ShowPause(bool visible) => SetActive(pausePanel, visible);
         public void ShowGameOver(bool visible) => SetActive(gameOverPanel, visible);
 

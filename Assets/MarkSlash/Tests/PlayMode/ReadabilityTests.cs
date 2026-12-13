@@ -23,7 +23,7 @@ namespace MarkSlash.Tests
         static readonly string[] MainOnBackground =
         {
             "Stage Label", "HP Label", "Score Label", "Combo Label", "Boss Label",
-            "Tutorial/Text/Message", "Tutorial/Text/Rules",
+            "Tutorial/Text/Message", "Tutorial/Text/Rules", "Tutorial/Text/Armor",
         };
 
         static readonly string[] TitleOnBackground =
@@ -153,6 +153,9 @@ namespace MarkSlash.Tests
             Assert.IsTrue(Hud.RulesShown);
             yield return CheckScreen("readable_tutorial_20x9", 1080, 2400);
             yield return CheckScreen("readable_tutorial_9x16");
+            Hud.ShowTutorial(true, false, true);
+            Assert.IsTrue(Hud.ArmorExplained);
+            yield return CheckScreen("readable_armor_tutorial");
 
             UseIdleStage(SymbolId.Horizontal);
             yield return null;

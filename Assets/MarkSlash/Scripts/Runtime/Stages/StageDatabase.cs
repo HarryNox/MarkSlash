@@ -17,6 +17,7 @@ namespace MarkSlash.Stages
         readonly List<int> _generatedOrder = new List<int>();
         readonly Dictionary<int, Task<StageContent>> _preparing = new Dictionary<int, Task<StageContent>>();
         readonly Dictionary<int, List<SymbolId>> _newSymbols = new Dictionary<int, List<SymbolId>>();
+        readonly Dictionary<int, bool> _introducesArmored = new Dictionary<int, bool>();
 
         public int Count => stages.Count;
         public DifficultySettings Endless => endless;
@@ -63,6 +64,7 @@ namespace MarkSlash.Stages
             _generatedOrder.Clear();
             _preparing.Clear();
             _newSymbols.Clear();
+            _introducesArmored.Clear();
         }
 
         // Starts building a generated stage on a worker thread, so that entering it later does
@@ -138,6 +140,44 @@ namespace MarkSlash.Stages
                 _newSymbols[stageNumber] = symbols;
             }
             return new List<SymbolId>(symbols);
+        }
+
+        // True for the first stage with armored enemies, which explains them before play.
+        public bool IntroducesArmored(int stageNumber)
+        {
+            if (!_introducesArmored.TryGetValue(stageNumber, out bool first))
+            {
+                first = FindIntroducesArmored(stageNumber);
+                _introducesArmored[stageNumber] = first;
+            }
+            return first;
+        }
+
+        bool FindIntroducesArmored(int stageNumber)
+        {
+            var stage = Get(stageNumber);
+            if (stage == null || !HasArmored(stage.ToContent()))
+                return false;
+            int listed = Mathf.Min(stageNumber - 1, stages.Count);
+            for (int n = 1; n <= listed; n++)
+            {
+                if (stages[n - 1] != null && HasArmored(stages[n - 1].ToContent()))
+                    return false;
+            }
+            // Generated stages have armored enemies once the settings bring them in.
+            if (stageNumber - 1 > stages.Count && endless != null && endless.Evaluate(stageNumber - 1).armoredRatio > 0f)
+                return false;
+            return true;
+        }
+
+        static bool HasArmored(StageContent content)
+        {
+            foreach (var s in content.Spawns)
+            {
+                if (s.IsArmored)
+                    return true;
+            }
+            return false;
         }
 
         List<SymbolId> FindNewSymbols(int stageNumber)

@@ -44,7 +44,7 @@ namespace MarkSlash.Tests
         {
             while (_game.State == GameState.Tutorial)
             {
-                var symbol = _game.TutorialSymbol.Value;
+                var symbol = _game.TutorialSymbol ?? _game.TutorialEnemy.Symbol;
                 yield return DrawSymbol(symbol, symbol == SymbolId.Circle || symbol == SymbolId.Triangle ? 3f : 4f);
             }
         }

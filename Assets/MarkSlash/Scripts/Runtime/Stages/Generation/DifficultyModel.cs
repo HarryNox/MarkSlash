@@ -16,6 +16,12 @@ namespace MarkSlash.Stages
         SummonCycle,
         SummonCount,
         StrokeBudget,
+        SpeedSpread,
+        RushRatio,
+        SwoopRatio,
+        ArmoredRatio,
+        WaveChance,
+        WaveSize,
     }
 
     [Serializable]
@@ -36,11 +42,11 @@ namespace MarkSlash.Stages
     public class EndlessRules
     {
         public float enemyCountPerStage = 0.1f;
-        public float enemyCountMax = 40f;
+        public float enemyCountMax = 54f;
         public float speedPerStage = 0.003f;
         public float speedMax = 2.2f;
         public float groupIntervalPerStage = -0.002f;
-        public float groupIntervalMin = 1.25f;
+        public float groupIntervalMin = 1.0f;
         public float multiSymbolRatioPerStage = 0.002f;
         public float multiSymbolRatioMax = 0.55f;
         public float maxSymbolsPerEnemyPerStage = 0.005f;
@@ -55,6 +61,18 @@ namespace MarkSlash.Stages
         public float summonCountMax = 4f;
         public float strokeBudgetPerStage = -0.001f;
         public float strokeBudgetMin = 1.15f;
+        public float speedSpreadPerStage = 0.001f;
+        public float speedSpreadMax = 0.45f;
+        public float rushRatioPerStage = 0.001f;
+        public float rushRatioMax = 0.3f;
+        public float swoopRatioPerStage = 0.0005f;
+        public float swoopRatioMax = 0.22f;
+        public float armoredRatioPerStage = 0.0005f;
+        public float armoredRatioMax = 0.26f;
+        public float waveChancePerStage = 0.001f;
+        public float waveChanceMax = 0.35f;
+        public float waveSizePerStage = 0.005f;
+        public float waveSizeMax = 6f;
     }
 
     public struct DifficultyParams
@@ -78,6 +96,16 @@ namespace MarkSlash.Stages
         // Seconds per stroke the stage is laid out for: each enemy stays on screen long enough
         // for a player this fast, and bursts are never closer than this.
         public float strokeBudget;
+        // Each enemy's speed is the base speed times 1 plus or minus up to this.
+        public float speedSpread;
+        public float rushRatio;
+        public float swoopRatio;
+        public float armoredRatio;
+        // First stage with armored enemies: it opens with them alone and explains them.
+        public bool newArmored;
+        // Chance that a group is a wave: several enemies from all around arriving together.
+        public float waveChance;
+        public int waveSize;
     }
 
     public static class DifficultyModel
@@ -94,13 +122,13 @@ namespace MarkSlash.Stages
             switch (curve)
             {
                 case DifficultyCurve.EnemyCount:
-                    return new[] { (1f, 6f), (10f, 12f), (30f, 18f), (60f, 24f), (100f, 30f) };
+                    return new[] { (1f, 16f), (10f, 22f), (20f, 26f), (30f, 30f), (60f, 38f), (100f, 46f) };
                 case DifficultyCurve.Speed:
-                    return new[] { (1f, 0.9f), (10f, 1.1f), (30f, 1.35f), (60f, 1.6f), (100f, 1.85f) };
+                    return new[] { (1f, 1.15f), (10f, 1.3f), (30f, 1.5f), (60f, 1.75f), (100f, 2.0f) };
                 case DifficultyCurve.GroupInterval:
-                    return new[] { (1f, 3.0f), (10f, 2.5f), (30f, 2.1f), (60f, 1.75f), (100f, 1.45f) };
+                    return new[] { (1f, 1.45f), (10f, 1.4f), (30f, 1.3f), (60f, 1.18f), (100f, 1.05f) };
                 case DifficultyCurve.MaxGroupSize:
-                    return new[] { (1f, 1f), (9f, 1f), (10f, 2f), (44f, 2f), (45f, 3f), (100f, 3f) };
+                    return new[] { (1f, 2f), (19f, 2f), (20f, 3f), (59f, 3f), (60f, 4f), (100f, 4f) };
                 case DifficultyCurve.MultiSymbolRatio:
                     return new[] { (1f, 0f), (7f, 0f), (8f, 0.08f), (30f, 0.22f), (60f, 0.32f), (100f, 0.42f) };
                 case DifficultyCurve.MaxSymbolsPerEnemy:
@@ -114,7 +142,19 @@ namespace MarkSlash.Stages
                 case DifficultyCurve.SummonCount:
                     return new[] { (10f, 1f), (40f, 2f), (70f, 3f), (100f, 3f) };
                 case DifficultyCurve.StrokeBudget:
-                    return new[] { (1f, 2.6f), (10f, 2.0f), (25f, 1.7f), (50f, 1.45f), (75f, 1.3f), (100f, 1.2f) };
+                    return new[] { (1f, 1.7f), (10f, 1.6f), (25f, 1.4f), (50f, 1.25f), (75f, 1.2f), (100f, 1.15f) };
+                case DifficultyCurve.SpeedSpread:
+                    return new[] { (1f, 0.1f), (17f, 0.1f), (20f, 0.25f), (40f, 0.35f), (100f, 0.4f) };
+                case DifficultyCurve.RushRatio:
+                    return new[] { (1f, 0f), (20f, 0f), (21f, 0.12f), (40f, 0.18f), (100f, 0.25f) };
+                case DifficultyCurve.SwoopRatio:
+                    return new[] { (1f, 0f), (24f, 0f), (25f, 0.08f), (60f, 0.14f), (100f, 0.18f) };
+                case DifficultyCurve.ArmoredRatio:
+                    return new[] { (1f, 0f), (14f, 0f), (15f, 0.1f), (50f, 0.13f), (100f, 0.16f) };
+                case DifficultyCurve.WaveChance:
+                    return new[] { (1f, 0f), (17f, 0f), (18f, 0.18f), (40f, 0.28f), (100f, 0.32f) };
+                case DifficultyCurve.WaveSize:
+                    return new[] { (1f, 3f), (50f, 4f), (100f, 5f) };
                 default:
                     throw new ArgumentOutOfRangeException(nameof(curve));
             }
@@ -152,13 +192,14 @@ namespace MarkSlash.Stages
 
         public const float DefaultSpeedJitter = 0.1f;
         public const float DefaultDecadeSwing = 0.1f;
+        public const int DefaultArmoredFrom = 15;
 
         public static DifficultyParams EvaluateDefault(int stage) =>
-            Evaluate(stage, EvaluateDefault, DefaultSymbolIntro(), new EndlessRules(), DefaultSpeedJitter, DefaultDecadeSwing);
+            Evaluate(stage, EvaluateDefault, DefaultSymbolIntro(), new EndlessRules(), DefaultSpeedJitter, DefaultDecadeSwing, DefaultArmoredFrom);
 
         // decadeSwing eases the start of each block of ten stages and tightens its end.
         public static DifficultyParams Evaluate(int stage, Func<DifficultyCurve, float, float> curve,
-            IReadOnlyList<SymbolIntro> intro, EndlessRules endless, float speedJitter, float decadeSwing)
+            IReadOnlyList<SymbolIntro> intro, EndlessRules endless, float speedJitter, float decadeSwing, int armoredFrom = DefaultArmoredFrom)
         {
             if (stage < 1)
                 throw new ArgumentOutOfRangeException(nameof(stage));
@@ -178,6 +219,13 @@ namespace MarkSlash.Stages
             float summonCycle = Grow(Value(DifficultyCurve.SummonCycle), endless.summonCyclePerStage, endless.summonCycleMin, beyond);
             float summonCount = Grow(Value(DifficultyCurve.SummonCount), endless.summonCountPerStage, endless.summonCountMax, beyond);
             float strokeBudget = Grow(Value(DifficultyCurve.StrokeBudget), endless.strokeBudgetPerStage, endless.strokeBudgetMin, beyond);
+            float speedSpread = Grow(Value(DifficultyCurve.SpeedSpread), endless.speedSpreadPerStage, endless.speedSpreadMax, beyond);
+            float rush = Grow(Value(DifficultyCurve.RushRatio), endless.rushRatioPerStage, endless.rushRatioMax, beyond);
+            float swoop = Grow(Value(DifficultyCurve.SwoopRatio), endless.swoopRatioPerStage, endless.swoopRatioMax, beyond);
+            float armored = Grow(Value(DifficultyCurve.ArmoredRatio), endless.armoredRatioPerStage, endless.armoredRatioMax, beyond);
+            float waveChance = Grow(Value(DifficultyCurve.WaveChance), endless.waveChancePerStage, endless.waveChanceMax, beyond);
+            float waveSize = Grow(Value(DifficultyCurve.WaveSize), endless.waveSizePerStage, endless.waveSizeMax, beyond);
+            bool armoredOn = armoredFrom > 0 && stage >= armoredFrom;
 
             float position = ((stage - 1) % BossEvery) / (float)(BossEvery - 1);
             float swing = 1f + decadeSwing * (position * 2f - 1f);
@@ -222,6 +270,13 @@ namespace MarkSlash.Stages
                 summonCycle = summonCycle,
                 summonCount = Math.Max(0, (int)MathF.Round(summonCount)),
                 strokeBudget = strokeBudget,
+                speedSpread = Math.Max(0f, speedSpread),
+                rushRatio = Math.Clamp(rush, 0f, 1f),
+                swoopRatio = Math.Clamp(swoop, 0f, 1f),
+                armoredRatio = armoredOn ? Math.Clamp(armored, 0f, 1f) : 0f,
+                newArmored = armoredOn && stage == armoredFrom,
+                waveChance = Math.Clamp(waveChance, 0f, 1f),
+                waveSize = Math.Max(2, (int)MathF.Floor(waveSize + 1e-4f)),
             };
         }
 

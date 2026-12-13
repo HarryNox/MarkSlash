@@ -12,6 +12,7 @@ namespace MarkSlash.Audio
         StageClear,
         GameOver,
         Button,
+        ArmorBreak,
     }
 
     public enum MusicCue

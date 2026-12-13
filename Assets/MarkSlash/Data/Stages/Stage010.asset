@@ -13,38 +13,80 @@ MonoBehaviour:
   m_Name: Stage010
   m_EditorClassIdentifier: MarkSlash.Runtime::MarkSlash.Stages.StageData
   handTuned: 0
-  generatedFingerprint: 63192948fb73ec26
+  generatedFingerprint: d4d73ff5b2cfb1e6
   spawns:
   - time: 0.5
-    symbols: 0400000002000000
-    angle: 107.7
-    speed: 0.58
-  - time: 12.27
-    symbols: 0000000003000000
-    angle: 165.7
+    symbols: 00000000
+    angle: 251.7
     speed: 1.02
-  - time: 17.35
-    symbols: 01000000
-    angle: 184
-    speed: 1.01
-  - time: 18.09
-    symbols: 01000000
-    angle: 4
-    speed: 1.09
-  - time: 19.12
+    kind: 0
+    motion: 0
+  - time: 2.74
     symbols: 04000000
-    angle: 60.5
-    speed: 0.94
+    angle: 92.3
+    speed: 0.96
+    kind: 0
+    motion: 0
+  - time: 2.74
+    symbols: 04000000
+    angle: 272.3
+    speed: 0.96
+    kind: 0
+    motion: 0
+  - time: 4.14
+    symbols: 04000000
+    angle: 24.1
+    speed: 1.27
+    kind: 0
+    motion: 0
+  - time: 6.81
+    symbols: 01000000
+    angle: 149
+    speed: 1.33
+    kind: 0
+    motion: 0
+  - time: 7.8
+    symbols: 02000000
+    angle: 335
+    speed: 1.26
+    kind: 0
+    motion: 0
+  - time: 8.83
+    symbols: 04000000
+    angle: 55.6
+    speed: 1.22
+    kind: 0
+    motion: 0
+  - time: 8.83
+    symbols: 04000000
+    angle: 235.6
+    speed: 1.22
+    kind: 0
+    motion: 0
+  - time: 10
+    symbols: 04000000
+    angle: 125.6
+    speed: 1.23
+    kind: 0
+    motion: 0
+  - time: 11.21
+    symbols: 04000000
+    angle: 186.9
+    speed: 1.22
+    kind: 0
+    motion: 0
   boss:
     enabled: 1
-    appearTime: 23.86
+    appearTime: 14.04
     angle: 0
-    symbols: 0400000003000000010000000300000000000000
+    symbols: 0400000002000000040000000000000004000000
     speed: 0.3
     knockback: 1
     summons:
     - time: 2.5
-      symbols: 01000000
-      angle: 134.5
-      speed: 0.99
+      symbols: 03000000
+      angle: 232
+      speed: 1.12
+      kind: 0
+      motion: 0
     summonCycle: 8

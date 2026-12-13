@@ -13,32 +13,98 @@ MonoBehaviour:
   m_Name: Stage002
   m_EditorClassIdentifier: MarkSlash.Runtime::MarkSlash.Stages.StageData
   handTuned: 0
-  generatedFingerprint: 5a3df48999bb5951
+  generatedFingerprint: a340f1956ccf5e8a
   spawns:
   - time: 0.5
     symbols: 01000000
-    angle: 257.6
-    speed: 0.66
-  - time: 7.32
+    angle: 176
+    speed: 1.22
+    kind: 0
+    motion: 0
+  - time: 1.44
     symbols: 01000000
-    angle: 23.2
-    speed: 0.84
-  - time: 11.49
+    angle: 300.8
+    speed: 1.11
+    kind: 0
+    motion: 0
+  - time: 2.37
     symbols: 01000000
-    angle: 326.2
-    speed: 0.95
-  - time: 11.56
-    symbols: 01000000
-    angle: 117.4
-    speed: 0.74
-  - time: 13.1
+    angle: 18.5
+    speed: 1.06
+    kind: 0
+    motion: 0
+  - time: 2.37
     symbols: 00000000
     angle: 259.9
-    speed: 0.65
-  - time: 19.52
+    speed: 0.93
+    kind: 0
+    motion: 0
+  - time: 7.01
+    symbols: 01000000
+    angle: 142.3
+    speed: 1.26
+    kind: 0
+    motion: 0
+  - time: 7.13
+    symbols: 01000000
+    angle: 215.7
+    speed: 1.07
+    kind: 0
+    motion: 0
+  - time: 7.48
     symbols: 00000000
-    angle: 175.2
-    speed: 0.84
+    angle: 80.9
+    speed: 0.93
+    kind: 0
+    motion: 0
+  - time: 8.16
+    symbols: 01000000
+    angle: 35.7
+    speed: 1.2
+    kind: 0
+    motion: 0
+  - time: 11.13
+    symbols: 00000000
+    angle: 128
+    speed: 1.15
+    kind: 0
+    motion: 0
+  - time: 13.54
+    symbols: 01000000
+    angle: 186.8
+    speed: 1.24
+    kind: 0
+    motion: 0
+  - time: 14.51
+    symbols: 01000000
+    angle: 235.5
+    speed: 1.16
+    kind: 0
+    motion: 0
+  - time: 16.16
+    symbols: 01000000
+    angle: 0.5
+    speed: 1.17
+    kind: 0
+    motion: 0
+  - time: 17.38
+    symbols: 00000000
+    angle: 330.5
+    speed: 1.1
+    kind: 0
+    motion: 0
+  - time: 18.88
+    symbols: 00000000
+    angle: 336.5
+    speed: 1.08
+    kind: 0
+    motion: 0
+  - time: 20.29
+    symbols: 00000000
+    angle: 143.9
+    speed: 1.27
+    kind: 0
+    motion: 0
   boss:
     enabled: 0
     appearTime: 0

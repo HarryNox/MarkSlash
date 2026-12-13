@@ -267,6 +267,9 @@ namespace MarkSlash.Tests
             var reference = Arena.Reference;
             Assert.AreEqual(reference.heroRadius, arena.heroRadius);
             Assert.AreEqual(reference.enemyRadius, arena.enemyRadius);
+            Assert.AreEqual(reference.armoredRadius, arena.armoredRadius);
+            Assert.AreEqual(reference.armorKnockback, arena.armorKnockback);
+            Assert.AreEqual(reference.armorStagger, arena.armorStagger);
             Assert.AreEqual(reference.bossRadius, arena.bossRadius);
             Assert.AreEqual(reference.spawnMargin, arena.spawnMargin);
             Assert.AreEqual(reference.invulnerableDuration, arena.invulnerableDuration);

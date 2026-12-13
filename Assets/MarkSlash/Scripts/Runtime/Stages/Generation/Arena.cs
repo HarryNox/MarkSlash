@@ -12,6 +12,9 @@ namespace MarkSlash.Stages
         public float spawnMargin;
         public float heroRadius;
         public float enemyRadius;
+        public float armoredRadius;
+        public float armorKnockback;
+        public float armorStagger;
         public float bossRadius;
         public float bossEdgeGap;
         public float bossEntrySpeed;
@@ -26,6 +29,9 @@ namespace MarkSlash.Stages
             spawnMargin = 1f,
             heroRadius = 0.5f,
             enemyRadius = 0.45f,
+            armoredRadius = 0.62f,
+            armorKnockback = 0.8f,
+            armorStagger = 0.35f,
             bossRadius = 1.4f,
             bossEdgeGap = 2.0f,
             bossEntrySpeed = 2.5f,
@@ -48,6 +54,12 @@ namespace MarkSlash.Stages
         public float BossSpawnDistance => SpawnDistance + bossRadius;
         public float EnemyContactDistance => heroRadius + enemyRadius;
         public float BossContactDistance => heroRadius + bossRadius;
+
+        public float RadiusOf(EnemyKind kind) => kind == EnemyKind.Armored ? armoredRadius : enemyRadius;
+        public float ContactDistance(EnemyKind kind) => heroRadius + RadiusOf(kind);
+
+        // Losing a plate pushes an armored enemy back, but never off screen.
+        public float RecoilLimit(float angleDeg) => EdgeDistance(angleDeg);
 
         public static void Direction(float angleDeg, out float x, out float y)
         {

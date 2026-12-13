@@ -20,10 +20,14 @@ namespace MarkSlash.Progress
         public const int CurrentVersion = 1;
         public const float DefaultMusicVolume = 0.8f;
         public const float DefaultSoundVolume = 1f;
+        public static readonly string[] KnownIntros = { "Armored" };
 
         public int version = CurrentVersion;
         public List<StageRecord> stages = new List<StageRecord>();
         public List<string> tutorialsSeen = new List<string>();
+        // Explanations of things other than symbols (such as armored enemies) already shown.
+        // Added after version 1 without changing the layout of the rest; missing reads as none.
+        public List<string> introsSeen = new List<string>();
         public int maxReachedStage = 1;
         public float musicVolume = DefaultMusicVolume;
         public float soundVolume = DefaultSoundVolume;
@@ -64,6 +68,17 @@ namespace MarkSlash.Progress
                 }
             }
             tutorialsSeen = known;
+
+            var intros = new List<string>();
+            if (introsSeen != null)
+            {
+                foreach (var name in introsSeen)
+                {
+                    if (Array.IndexOf(KnownIntros, name) >= 0 && !intros.Contains(name))
+                        intros.Add(name);
+                }
+            }
+            introsSeen = intros;
 
             int highest = stages.Count > 0 ? stages[stages.Count - 1].stage : 0;
             maxReachedStage = Mathf.Clamp(maxReachedStage, 1, highest + 1);

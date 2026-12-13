@@ -36,7 +36,7 @@ namespace MarkSlash.Stages
         // Smallest time left before contact when a stroke cleared the most urgent target.
         public float minSlack;
         public int peakEnemies;
-        // Stage time at which any part of a body first came on screen, or -1 if none did.
+        // Stage time at which any part of a body first came on screen, or NaN if none did.
         public float firstSeen;
 
         public bool Flawless => cleared && hits == 0;
@@ -59,13 +59,15 @@ namespace MarkSlash.Stages
             public float visibleAt = -1f;
             public readonly List<SymbolId> symbols = new List<SymbolId>();
             public bool isBoss;
+            public bool armored;
+            public Approach approach;
         }
 
         // startTime is where the stage clock begins, as in the game (StageContent.StartTime);
         // enemies due before it start part way in.
         public static SimulationResult Simulate(StageContent stage, PlayerModel player, Arena arena, float startTime = 0f)
         {
-            var result = new SimulationResult { minSlack = float.MaxValue, firstSeen = -1f };
+            var result = new SimulationResult { minSlack = float.MaxValue, firstSeen = float.NaN };
             var bodies = new List<Body>();
             var spawns = stage.Spawns;
             var boss = stage.HasBoss ? stage.Boss : null;
@@ -118,11 +120,18 @@ namespace MarkSlash.Stages
 
                 foreach (var b in bodies)
                 {
-                    float speed = b.isBoss ? arena.BossSpeed(b.angle, b.distance, b.speed) : b.speed;
-                    b.distance -= speed * TimeStep;
+                    if (b.isBoss)
+                    {
+                        b.distance -= arena.BossSpeed(b.angle, b.distance, b.speed) * TimeStep;
+                    }
+                    else
+                    {
+                        b.approach.Advance(TimeStep);
+                        b.distance = b.approach.Distance;
+                    }
                     if (b.visibleAt < 0f && arena.IsVisible(b.angle, b.distance, 0f))
                         b.visibleAt = t;
-                    if (result.firstSeen < 0f && arena.IsVisible(b.angle, b.distance, b.radius))
+                    if (float.IsNaN(result.firstSeen) && arena.IsVisible(b.angle, b.distance, b.radius))
                         result.firstSeen = t;
                 }
                 result.peakEnemies = Math.Max(result.peakEnemies, bodies.Count - (bossBody != null ? 1 : 0));
@@ -168,6 +177,11 @@ namespace MarkSlash.Stages
                         b.symbols.RemoveAt(0);
                         if (b.isBoss)
                             b.distance = MathF.Min(b.distance + boss.knockback, MathF.Max(b.distance, arena.BossHoldDistance(b.angle)));
+                        else if (b.armored && b.symbols.Count > 0)
+                        {
+                            b.approach.Recoil(arena.armorKnockback, arena.armorStagger, arena.RecoilLimit(b.angle));
+                            b.distance = b.approach.Distance;
+                        }
                         if (b.symbols.Count == 0)
                         {
                             bodies.RemoveAt(i);
@@ -212,12 +226,16 @@ namespace MarkSlash.Stages
         {
             if (entry.symbols == null || entry.symbols.Length == 0)
                 return;
+            var approach = Approach.Start(entry, arena.SpawnDistance);
+            approach.Advance(MathF.Max(0f, late));
             var b = new Body
             {
                 angle = entry.angle,
-                distance = arena.SpawnDistance - MathF.Max(0f, late) * entry.speed,
+                distance = approach.Distance,
                 speed = entry.speed,
-                radius = arena.enemyRadius,
+                radius = arena.RadiusOf(entry.kind),
+                armored = entry.IsArmored,
+                approach = approach,
             };
             b.symbols.AddRange(entry.symbols);
             bodies.Add(b);
@@ -225,7 +243,8 @@ namespace MarkSlash.Stages
 
         static float TimeToContact(Body b, Arena arena)
         {
-            return (b.distance - arena.heroRadius - b.radius) / b.speed;
+            float contact = arena.heroRadius + b.radius;
+            return b.isBoss ? (b.distance - contact) / b.speed : b.approach.TimeTo(contact);
         }
 
         // Least slack first: time left before contact minus the strokes still needed. A boss

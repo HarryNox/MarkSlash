@@ -23,6 +23,24 @@ namespace MarkSlash.Stages
         [Tooltip("Eases the first stages of every ten and tightens the last ones.")]
         [SerializeField, Range(0f, 0.5f)] float decadeSwing = DifficultyModel.DefaultDecadeSwing;
 
+        [Header("Pace (x = stage number)")]
+        [Tooltip("Each enemy's speed is the base speed times 1 plus or minus up to this.")]
+        [SerializeField] AnimationCurve speedSpread = DefaultCurve(DifficultyCurve.SpeedSpread);
+        [Tooltip("Share of enemies that stop to wind up on screen, then charge.")]
+        [SerializeField] AnimationCurve rushRatio = DefaultCurve(DifficultyCurve.RushRatio);
+        [Tooltip("Share of enemies that swoop in fast, then slow down.")]
+        [SerializeField] AnimationCurve swoopRatio = DefaultCurve(DifficultyCurve.SwoopRatio);
+        [Tooltip("Chance that the next group is a wave from all around at once.")]
+        [SerializeField] AnimationCurve waveChance = DefaultCurve(DifficultyCurve.WaveChance);
+        [Tooltip("Most enemies in one wave.")]
+        [SerializeField] AnimationCurve waveSize = DefaultCurve(DifficultyCurve.WaveSize);
+
+        [Header("Armored enemies")]
+        [Tooltip("First stage with armored enemies. It opens with them alone and explains them.")]
+        [SerializeField, Min(1)] int armoredFrom = DifficultyModel.DefaultArmoredFrom;
+        [Tooltip("Chance that the next group is a lone armored enemy.")]
+        [SerializeField] AnimationCurve armoredRatio = DefaultCurve(DifficultyCurve.ArmoredRatio);
+
         [Header("Boss stages")]
         [SerializeField] AnimationCurve bossHp = DefaultCurve(DifficultyCurve.BossHp);
         [SerializeField] AnimationCurve bossSpeed = DefaultCurve(DifficultyCurve.BossSpeed);
@@ -40,7 +58,7 @@ namespace MarkSlash.Stages
 
         public DifficultyParams Evaluate(int stage)
         {
-            return DifficultyModel.Evaluate(stage, (c, x) => GetCurve(c).Evaluate(x), symbolIntro, endless, speedJitter, decadeSwing);
+            return DifficultyModel.Evaluate(stage, (c, x) => GetCurve(c).Evaluate(x), symbolIntro, endless, speedJitter, decadeSwing, armoredFrom);
         }
 
         public AnimationCurve GetCurve(DifficultyCurve curve)
@@ -58,6 +76,12 @@ namespace MarkSlash.Stages
                 case DifficultyCurve.SummonCycle: return summonCycle;
                 case DifficultyCurve.SummonCount: return summonCount;
                 case DifficultyCurve.StrokeBudget: return strokeBudget;
+                case DifficultyCurve.SpeedSpread: return speedSpread;
+                case DifficultyCurve.RushRatio: return rushRatio;
+                case DifficultyCurve.SwoopRatio: return swoopRatio;
+                case DifficultyCurve.ArmoredRatio: return armoredRatio;
+                case DifficultyCurve.WaveChance: return waveChance;
+                case DifficultyCurve.WaveSize: return waveSize;
                 default: throw new System.ArgumentOutOfRangeException(nameof(curve));
             }
         }
@@ -85,12 +109,22 @@ namespace MarkSlash.Stages
             return (b.value - a.value) / (b.stage - a.stage);
         }
 
-        void Reset()
+        void Reset() => ResetToDefaults();
+
+        // Every curve and value back to the model's defaults.
+        public void ResetToDefaults()
         {
             foreach (DifficultyCurve c in System.Enum.GetValues(typeof(DifficultyCurve)))
-                GetCurve(c).keys = DefaultCurve(c).keys;
+            {
+                var curve = GetCurve(c);
+                var fresh = DefaultCurve(c);
+                curve.keys = fresh.keys;
+                curve.preWrapMode = fresh.preWrapMode;
+                curve.postWrapMode = fresh.postWrapMode;
+            }
             speedJitter = DifficultyModel.DefaultSpeedJitter;
             decadeSwing = DifficultyModel.DefaultDecadeSwing;
+            armoredFrom = DifficultyModel.DefaultArmoredFrom;
             symbolIntro = DifficultyModel.DefaultSymbolIntro();
             endless = new EndlessRules();
         }

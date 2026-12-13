@@ -18,6 +18,7 @@ namespace MarkSlash.Theming
         SliderFill,
         SliderHandle,
         StageLocked,
+        ArmoredEnemy,
     }
 
     // All replaceable sprites in one place. An empty slot keeps the placeholder look.
@@ -27,6 +28,8 @@ namespace MarkSlash.Theming
         [Header("World")]
         [SerializeField] Sprite hero;
         [SerializeField] Sprite enemy;
+        [Tooltip("Body of an armored enemy. Empty uses the enemy body.")]
+        [SerializeField] Sprite armoredEnemy;
         [SerializeField] Sprite boss;
         [SerializeField] Sprite background;
         [Tooltip("Sprites per symbol. Symbols without one are drawn as lines.")]
@@ -88,6 +91,7 @@ namespace MarkSlash.Theming
                 case ThemeSlot.SliderFill: return sliderFill;
                 case ThemeSlot.SliderHandle: return sliderHandle;
                 case ThemeSlot.StageLocked: return stageLocked;
+                case ThemeSlot.ArmoredEnemy: return armoredEnemy;
                 default: return null;
             }
         }
@@ -109,6 +113,7 @@ namespace MarkSlash.Theming
                 case ThemeSlot.SliderFill: sliderFill = sprite; break;
                 case ThemeSlot.SliderHandle: sliderHandle = sprite; break;
                 case ThemeSlot.StageLocked: stageLocked = sprite; break;
+                case ThemeSlot.ArmoredEnemy: armoredEnemy = sprite; break;
             }
         }
     }

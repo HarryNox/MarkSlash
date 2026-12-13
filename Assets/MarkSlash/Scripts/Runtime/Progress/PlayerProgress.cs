@@ -113,6 +113,18 @@ namespace MarkSlash.Progress
             return true;
         }
 
+        public const string ArmoredIntro = "Armored";
+
+        public bool HasSeenIntro(string intro) => _data.introsSeen.Contains(intro);
+
+        public bool MarkIntroSeen(string intro)
+        {
+            if (HasSeenIntro(intro))
+                return false;
+            _data.introsSeen.Add(intro);
+            return true;
+        }
+
         public bool HasSeenTutorial(SymbolId symbol) => _data.tutorialsSeen.Contains(symbol.ToString());
 
         public bool MarkTutorialSeen(SymbolId symbol)

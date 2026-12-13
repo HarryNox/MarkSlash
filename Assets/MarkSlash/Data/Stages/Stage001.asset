@@ -13,28 +13,92 @@ MonoBehaviour:
   m_Name: Stage001
   m_EditorClassIdentifier: MarkSlash.Runtime::MarkSlash.Stages.StageData
   handTuned: 0
-  generatedFingerprint: c2e178c64bb902f8
+  generatedFingerprint: 6fd6bd115b181dce
   spawns:
   - time: 0.5
     symbols: 00000000
-    angle: 80
-    speed: 0.63
-  - time: 5.75
+    angle: 25.4
+    speed: 1.09
+    kind: 0
+    motion: 0
+  - time: 2.07
+    symbols: 00000000
+    angle: 196
+    speed: 1.11
+    kind: 0
+    motion: 0
+  - time: 3.06
     symbols: 00000000
     angle: 240.2
-    speed: 0.74
-  - time: 11.52
+    speed: 1.05
+    kind: 0
+    motion: 0
+  - time: 3.35
     symbols: 00000000
-    angle: 179
-    speed: 0.93
-  - time: 14.6
+    angle: 281.9
+    speed: 0.94
+    kind: 0
+    motion: 0
+  - time: 6.64
     symbols: 00000000
-    angle: 33.1
-    speed: 0.87
-  - time: 15.92
+    angle: 73.8
+    speed: 0.96
+    kind: 0
+    motion: 0
+  - time: 7.31
     symbols: 00000000
-    angle: 302.3
-    speed: 0.77
+    angle: 2.4
+    speed: 1.22
+    kind: 0
+    motion: 0
+  - time: 7.38
+    symbols: 00000000
+    angle: 182.4
+    speed: 1.23
+    kind: 0
+    motion: 0
+  - time: 9.51
+    symbols: 00000000
+    angle: 276.3
+    speed: 0.92
+    kind: 0
+    motion: 0
+  - time: 9.51
+    symbols: 00000000
+    angle: 96.3
+    speed: 0.92
+    kind: 0
+    motion: 0
+  - time: 9.71
+    symbols: 00000000
+    angle: 225.1
+    speed: 1.12
+    kind: 0
+    motion: 0
+  - time: 9.87
+    symbols: 00000000
+    angle: 45.1
+    speed: 1.14
+    kind: 0
+    motion: 0
+  - time: 13.51
+    symbols: 00000000
+    angle: 253.1
+    speed: 0.96
+    kind: 0
+    motion: 0
+  - time: 13.6
+    symbols: 00000000
+    angle: 355.8
+    speed: 1.16
+    kind: 0
+    motion: 0
+  - time: 14.29
+    symbols: 00000000
+    angle: 175.8
+    speed: 1.26
+    kind: 0
+    motion: 0
   boss:
     enabled: 0
     appearTime: 0

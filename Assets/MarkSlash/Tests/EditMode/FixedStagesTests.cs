@@ -158,7 +158,7 @@ namespace MarkSlash.Tests
         public void MultiSymbolEnemiesAppearAndGrow()
         {
             int MaxSymbols(int from, int to) => Enumerable.Range(from, to - from + 1)
-                .SelectMany(n => _db.Get(n).ToContent().Spawns).Max(s => s.SymbolCount);
+                .SelectMany(n => _db.Get(n).ToContent().Spawns).Where(s => !s.IsArmored).Max(s => s.SymbolCount);
 
             Assert.AreEqual(1, MaxSymbols(1, 7), "stages 1-7 only have single-symbol enemies");
             Assert.AreEqual(2, MaxSymbols(8, 39));
@@ -168,7 +168,7 @@ namespace MarkSlash.Tests
 
         float MultiRatio(int from, int to)
         {
-            var spawns = Enumerable.Range(from, to - from + 1).SelectMany(n => _db.Get(n).ToContent().Spawns).ToList();
+            var spawns = Enumerable.Range(from, to - from + 1).SelectMany(n => _db.Get(n).ToContent().Spawns).Where(s => !s.IsArmored).ToList();
             return spawns.Count(s => s.SymbolCount > 1) / (float)spawns.Count;
         }
 
@@ -225,8 +225,8 @@ namespace MarkSlash.Tests
             {
                 var fitted = content.FitTo(designed, tall);
                 Assert.AreEqual(content.Spawns.Count, fitted.Spawns.Count);
-                var before = content.Spawns.Select(s => s.time + designed.SpawnDistance / s.speed).OrderBy(t => t).ToList();
-                var after = fitted.Spawns.Select(s => s.time + tall.SpawnDistance / s.speed).OrderBy(t => t).ToList();
+                var before = content.Spawns.Select(s => s.time + Approach.TravelTime(s, designed.SpawnDistance, 0f)).OrderBy(t => t).ToList();
+                var after = fitted.Spawns.Select(s => s.time + Approach.TravelTime(s, tall.SpawnDistance, 0f)).OrderBy(t => t).ToList();
                 Assert.GreaterOrEqual(fitted.Spawns.Min(s => s.time), 0f, $"stage {n}");
                 float lead = before.Count > 0 ? after[0] - before[0] : 0f;
                 Assert.GreaterOrEqual(lead, -1e-3f, $"stage {n}");
@@ -241,8 +241,8 @@ namespace MarkSlash.Tests
                     var a = content.Boss.summons[i];
                     var b = fitted.Boss.summons.First(s => s.angle == a.angle && s.speed == a.speed && s.symbols.SequenceEqual(a.symbols));
                     Assert.GreaterOrEqual(b.time, 0f, $"stage {n}: summon {i} is due before the boss appears");
-                    float designedArrival = content.Boss.appearTime + a.time + designed.SpawnDistance / a.speed;
-                    float fittedArrival = fitted.Boss.appearTime + b.time + tall.SpawnDistance / b.speed;
+                    float designedArrival = content.Boss.appearTime + a.time + Approach.TravelTime(a, designed.SpawnDistance, 0f);
+                    float fittedArrival = fitted.Boss.appearTime + b.time + Approach.TravelTime(b, tall.SpawnDistance, 0f);
                     Assert.AreEqual(designedArrival + lead, fittedArrival, 1e-3f, $"stage {n}: summon {i}");
                 }
             }
@@ -263,7 +263,7 @@ namespace MarkSlash.Tests
                 foreach (var (name, arena, stage) in new[] { ("9:16", designed, content), ("20:9", tall, content.FitTo(designed, tall)) })
                 {
                     float start = stage.StartTime(arena);
-                    Assert.GreaterOrEqual(start, 0f, $"stage {n} at {name}");
+                    Assert.GreaterOrEqual(start, -stage.Delay, $"stage {n} at {name}");
                     if (stage.HasBoss)
                         Assert.LessOrEqual(start, stage.Boss.appearTime, $"stage {n} at {name}: the boss starts part way in");
 
@@ -276,7 +276,7 @@ namespace MarkSlash.Tests
                         failures.Add($"stage {n} at {name}: {result}");
                     // Exactly LeadIn when there was a stretch to skip; sooner only when there was none.
                     float tolerance = 2f * StageSimulator.TimeStep;
-                    bool skipped = start > 0f;
+                    bool skipped = start > -stage.Delay;
                     if (quiet > StageContent.LeadIn + tolerance || (skipped && quiet < StageContent.LeadIn - tolerance))
                         failures.Add($"stage {n} at {name}: first enemy seen {quiet:0.00}s after play starts");
                 }
@@ -293,7 +293,8 @@ namespace MarkSlash.Tests
         }
 
         // Independent of the simulation: every enemy is on screen long enough for its own strokes,
-        // plus one stroke the player may already be drawing, at the reference speed.
+        // plus one stroke the player may already be drawing, at the reference speed. A rush
+        // wind-up counts as time on screen; a charge or a swoop does not get any slack.
         [Test]
         public void EveryEnemyStaysOnScreenLongEnough()
         {
@@ -303,9 +304,9 @@ namespace MarkSlash.Tests
             {
                 foreach (var s in AllEntries(content))
                 {
-                    float onScreen = (arena.EdgeDistance(s.angle) - arena.EnemyContactDistance) / s.speed;
+                    float onScreen = Approach.TravelTime(s, arena.EdgeDistance(s.angle), arena.ContactDistance(s.kind));
                     float needed = (s.SymbolCount + 1) * player.strokeTime + player.reactionTime;
-                    Assert.GreaterOrEqual(onScreen, needed, $"stage {n}: enemy at {s.angle} deg, {s.SymbolCount} symbols, speed {s.speed}");
+                    Assert.GreaterOrEqual(onScreen, needed, $"stage {n}: {s.kind} {s.motion} enemy at {s.angle} deg, {s.SymbolCount} symbols, speed {s.speed}");
                 }
                 if (content.HasBoss)
                 {
@@ -323,7 +324,7 @@ namespace MarkSlash.Tests
             var arena = Arena.Reference;
             foreach (var (n, content) in Stages())
             {
-                var arrivals = content.Spawns.Select(s => (s.angle, at: s.time + arena.SpawnDistance / s.speed)).ToList();
+                var arrivals = content.Spawns.Select(s => (s.angle, at: s.time + Approach.TravelTime(s, arena.SpawnDistance, 0f))).ToList();
                 for (int i = 0; i < arrivals.Count; i++)
                 {
                     for (int j = i + 1; j < arrivals.Count; j++)
@@ -358,7 +359,10 @@ namespace MarkSlash.Tests
 
             for (int b = 1; b < blocks.Count; b++)
                 Assert.LessOrEqual(blocks[b], blocks[b - 1] * 1.03f, $"stages {b * 10 + 1}-{b * 10 + 10} are easier than the ten before");
-            Assert.Less(blocks[9], blocks[0] * 0.5f, "the last ten stages are much harder than the first ten");
+            // The first ten trade wide spacing for a steady stream, so they are measured at about
+            // 2.4 s; the last ten sit close to what the generator's target player can do.
+            Assert.Less(blocks[9], blocks[0] * 0.6f, "the last ten stages are much harder than the first ten");
+            Assert.Less(blocks[9], 1.3f, "the last ten stages leave little room");
             Assert.Less(blocks[9], blocks[4], "the last ten stages are harder than the middle");
 
             // Early stages forgive a slow player; late stages do not.
@@ -367,6 +371,118 @@ namespace MarkSlash.Tests
                 Assert.IsTrue(StageSimulator.Simulate(_db.Get(n).ToContent(), beginner, arena).Flawless, $"stage {n} with {beginner}");
             int lateFailures = Enumerable.Range(91, 10).Count(n => !StageSimulator.Simulate(_db.Get(n).ToContent(), beginner, arena).cleared);
             Assert.GreaterOrEqual(lateFailures, 8, "stages 91-100 should defeat a beginner");
+        }
+        static float Arrival(SpawnEntry s) => s.time + Approach.TravelTime(s, Arena.Reference.SpawnDistance, 0f);
+
+        // Seconds after play starts (as the game starts the clock) at which each enemy first shows.
+        static IEnumerable<float> FirstSeen(StageContent content)
+        {
+            var arena = Arena.Reference;
+            float start = content.StartTime(arena);
+            foreach (var s in content.Spawns)
+            {
+                float entry = UnityEngine.Mathf.Min(arena.SpawnDistance, arena.EntryDistance(s.angle, arena.RadiusOf(s.kind)));
+                yield return s.time + Approach.TravelTime(s, arena.SpawnDistance, entry) - start;
+            }
+        }
+
+        // Stages 1-10 keep enemies coming: plenty of them, arriving about every second and a
+        // bit, several within the first ten seconds of play.
+        [Test]
+        public void EarlyStagesKeepEnemiesComing()
+        {
+            var report = new StringBuilder();
+            for (int n = 1; n <= 10; n++)
+            {
+                var content = _db.Get(n).ToContent();
+                var arrivals = content.Spawns.Select(Arrival).OrderBy(t => t).ToList();
+                float meanGap = (arrivals[arrivals.Count - 1] - arrivals[0]) / (arrivals.Count - 1);
+                int firstTen = FirstSeen(content).Count(t => t <= 10f);
+                report.AppendLine($"Stage {n,2}: {content.Spawns.Count} enemies, one every {meanGap:0.00}s, {firstTen} in the first 10 s");
+                if (n % 10 != 0)
+                    Assert.GreaterOrEqual(content.Spawns.Count, 14, $"stage {n}");
+                Assert.LessOrEqual(meanGap, 1.6f, $"stage {n}");
+                Assert.GreaterOrEqual(firstTen, 5, $"stage {n}");
+            }
+            TestContext.WriteLine(report.ToString());
+            Assert.GreaterOrEqual(_db.Get(1).ToContent().Spawns.Count, 14, "stage 1 has more than twice the five enemies it used to");
+        }
+
+        // From around stage 20 enemies differ in pace: some rush, some swoop, waves come from all
+        // around at once, and speeds spread much wider than in the first stages.
+        [Test]
+        public void PaceVariesFromAroundStage20()
+        {
+            float SpeedSpread(int from, int to) => (float)Enumerable.Range(from, to - from + 1).Average(n =>
+            {
+                var speeds = _db.Get(n).ToContent().Spawns.Select(Approach.TopSpeed).ToList();
+                float mean = speeds.Average();
+                return System.Math.Sqrt(speeds.Average(v => (v - mean) * (v - mean)));
+            });
+            int Count(int from, int to, System.Func<SpawnEntry, bool> match) =>
+                Enumerable.Range(from, to - from + 1).Sum(n => _db.Get(n).ToContent().Spawns.Count(match));
+            int Waves(int n)
+            {
+                var arrivals = _db.Get(n).ToContent().Spawns.Select(Arrival).OrderBy(t => t).ToList();
+                int waves = 0;
+                for (int i = 0; i < arrivals.Count;)
+                {
+                    int j = i;
+                    while (j + 1 < arrivals.Count && arrivals[j + 1] - arrivals[i] <= 0.35f)
+                        j++;
+                    if (j - i + 1 >= 3)
+                        waves++;
+                    i = j + 1;
+                }
+                return waves;
+            }
+
+            Assert.AreEqual(0, Count(1, 20, s => s.motion != EnemyMotion.Steady), "stages 1-20 only have steady enemies");
+            Assert.Greater(Count(21, 21, s => s.motion == EnemyMotion.Rush), 0, "rushers come in on stage 21");
+            for (int b = 21; b <= 91; b += 10)
+            {
+                Assert.Greater(Count(b, b + 9, s => s.motion == EnemyMotion.Rush), 10, $"stages {b}-{b + 9} rush");
+                Assert.Greater(Enumerable.Range(b, 10).Sum(Waves), 5, $"stages {b}-{b + 9} send waves");
+            }
+            Assert.Greater(Count(31, 100, s => s.motion == EnemyMotion.Swoop), 100);
+
+            float early = SpeedSpread(1, 10), mid = SpeedSpread(21, 30), late = SpeedSpread(91, 100);
+            TestContext.WriteLine($"Top speed spread: 1-10 {early:0.000}, 21-30 {mid:0.000}, 91-100 {late:0.000}");
+            Assert.Greater(mid, early * 4f);
+            Assert.Greater(late, mid);
+        }
+
+        [Test]
+        public void ArmoredEnemiesComeFromStage15()
+        {
+            int first = Enumerable.Range(1, StageCount).First(n => _db.Get(n).ToContent().Spawns.Any(s => s.IsArmored));
+            Assert.AreEqual(15, first);
+            var opening = _db.Get(15).ToContent().Spawns.OrderBy(Arrival).ToList();
+            Assert.IsTrue(opening[0].IsArmored && opening[1].IsArmored, "stage 15 opens with armored enemies alone");
+            Assert.Greater(Arrival(opening[1]) - Arrival(opening[0]), 2f, "the second one comes after the first is dealt with");
+            Assert.Greater(Arrival(opening[2]) - Arrival(opening[1]), 2f);
+            Assert.IsTrue(_db.IntroducesArmored(15));
+            for (int n = 1; n <= StageCount; n++)
+            {
+                if (n != 15)
+                    Assert.IsFalse(_db.IntroducesArmored(n), $"stage {n}");
+            }
+
+            int total = 0;
+            foreach (var (n, content) in Stages())
+            {
+                foreach (var s in AllEntries(content).Where(s => s.IsArmored))
+                {
+                    total++;
+                    Assert.AreEqual(3, s.SymbolCount, $"stage {n}: three plates");
+                    Assert.AreEqual(3, s.symbols.Distinct().Count(), $"stage {n}: a different symbol on every plate");
+                    Assert.AreEqual(EnemyMotion.Steady, s.motion);
+                    Assert.Less(s.speed, DifficultyModel.EvaluateDefault(n).speed * 0.6f, $"stage {n}: armored enemies are slow");
+                }
+                if (content.HasBoss)
+                    Assert.IsFalse(content.Boss.summons.Any(s => s.IsArmored), $"stage {n}: the boss does not call armored enemies");
+            }
+            Assert.Greater(total, 100);
         }
     }
 }

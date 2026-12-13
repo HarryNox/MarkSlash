@@ -23,8 +23,10 @@ namespace MarkSlash.Tests
         {
             while (_game.State == GameState.Tutorial)
             {
-                var symbol = _game.TutorialSymbol.Value;
+                // Either a symbol to copy, or the shown armored enemy whose next plate to break.
+                var symbol = _game.TutorialSymbol ?? _game.TutorialEnemy.Symbol;
                 yield return DrawSymbol(symbol, symbol == SymbolId.Circle || symbol == SymbolId.Triangle ? 3f : 4f);
+                yield return null;
             }
         }
 
@@ -33,13 +35,17 @@ namespace MarkSlash.Tests
         {
             yield return LoadMain();
             var tutorials = new System.Collections.Generic.List<(int stage, SymbolId symbol)>();
+            var armorExplained = new System.Collections.Generic.List<int>();
 
             for (int n = 1; n <= 102; n++)
             {
                 Assert.AreEqual(n, _game.StageNumber);
                 while (_game.State == GameState.Tutorial)
                 {
-                    tutorials.Add((n, _game.TutorialSymbol.Value));
+                    if (_game.TutorialSymbol.HasValue)
+                        tutorials.Add((n, _game.TutorialSymbol.Value));
+                    else
+                        armorExplained.Add(n);
                     yield return FinishTutorials();
                 }
                 Assert.AreEqual(GameState.Playing, _game.State, $"stage {n}");
@@ -59,6 +65,7 @@ namespace MarkSlash.Tests
                 (1, SymbolId.Horizontal), (2, SymbolId.Vertical), (4, SymbolId.V), (6, SymbolId.Caret),
                 (9, SymbolId.Circle), (13, SymbolId.Z), (17, SymbolId.Corner), (22, SymbolId.Triangle),
             }, tutorials, "one tutorial per new symbol, on the stage it first appears");
+            CollectionAssert.AreEqual(new[] { 15 }, armorExplained, "armored enemies are explained once, where they first come");
         }
 
         [UnityTest]
@@ -130,7 +137,12 @@ namespace MarkSlash.Tests
             yield return LoadMain();
             _game.LoadStage(110);
             bool shot = false;
-            yield return PlayStage(400f, () => Shoot(ref shot, "stage110_boss", () => _game.CurrentBoss != null && _game.Enemies.Count(e => OnScreen(e.transform.position)) >= 2));
+            var watcher = _game.StartCoroutine(CaptureWhen("stage110_boss",
+                () => _game.CurrentBoss != null && OnScreen(_game.CurrentBoss.transform.position)
+                    && _game.Enemies.Any(e => e != null && OnScreen(e.transform.position)),
+                () => shot = true));
+            yield return PlayStage(400f);
+            _game.StopCoroutine(watcher);
             TestContext.WriteLine($"Stage 110: {_game.State}, HP {_game.Hp}, time {_game.StageTime:0.0}s");
             Assert.AreEqual(GameState.Cleared, _game.State);
             Assert.IsTrue(_game.BossDefeated);

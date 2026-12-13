@@ -21,6 +21,9 @@ namespace MarkSlash.Stages
 
         public bool HasBoss => Boss.IsActive;
 
+        // How far FitTo pushed the whole stage back so that nothing starts before 0.
+        public float Delay { get; private set; }
+
         // Stages are laid out for the designed view. A taller view starts enemies farther out, so
         // each one is sent earlier by the extra distance over its speed and still arrives on the
         // designed beat. The boss walks in from farther too and is sent earlier the same way, or
@@ -37,7 +40,7 @@ namespace MarkSlash.Stages
             foreach (var s in Spawns)
             {
                 var e = s;
-                e.time -= Lead(extra, s.speed);
+                e.time -= Lead(s, actual.SpawnDistance, designed.SpawnDistance);
                 earliest = MathF.Min(earliest, e.time);
                 spawns.Add(e);
             }
@@ -48,12 +51,12 @@ namespace MarkSlash.Stages
                 float bossExtra = actual.BossSpawnDistance - designed.BossSpawnDistance;
                 float lead = Lead(bossExtra, MathF.Max(boss.speed, actual.bossEntrySpeed));
                 foreach (var s in boss.summons)
-                    lead = MathF.Max(lead, Lead(extra, s.speed) - s.time);
+                    lead = MathF.Max(lead, Lead(s, actual.SpawnDistance, designed.SpawnDistance) - s.time);
                 boss.appearTime -= lead;
                 for (int i = 0; i < boss.summons.Count; i++)
                 {
                     var s = boss.summons[i];
-                    s.time += lead - Lead(extra, s.speed);
+                    s.time += lead - Lead(s, actual.SpawnDistance, designed.SpawnDistance);
                     boss.summons[i] = s;
                 }
                 earliest = MathF.Min(earliest, boss.appearTime);
@@ -69,10 +72,22 @@ namespace MarkSlash.Stages
                 }
                 boss.appearTime -= earliest;
             }
-            return new StageContent(spawns, boss);
+            return new StageContent(spawns, boss) { Delay = MathF.Max(0f, -earliest) };
         }
 
         static float Lead(float distance, float speed) => speed > 0f ? distance / speed : 0f;
+
+        // Time an enemy takes over the extra stretch between the two spawn distances (negative
+        // when the actual one is nearer).
+        static float Lead(SpawnEntry s, float actual, float designed)
+        {
+            if (s.speed <= 0f)
+                return 0f;
+            float far = MathF.Max(actual, designed);
+            float near = MathF.Min(actual, designed);
+            float time = Approach.TravelTime(s, far, near);
+            return actual >= designed ? time : -time;
+        }
 
         // Seconds from the start of play until the first enemy shows on screen.
         public const float LeadIn = 1f;
@@ -87,8 +102,8 @@ namespace MarkSlash.Stages
             float firstSight = float.MaxValue;
             foreach (var s in Spawns)
             {
-                if (s.SymbolCount > 0)
-                    firstSight = MathF.Min(firstSight, s.time + Hidden(arena.SpawnDistance, arena.EntryDistance(s.angle, arena.enemyRadius), s.speed));
+                if (s.SymbolCount > 0 && s.speed > 0f)
+                    firstSight = MathF.Min(firstSight, s.time + Approach.TravelTime(s, arena.SpawnDistance, MathF.Min(arena.SpawnDistance, arena.EntryDistance(s.angle, arena.RadiusOf(s.kind)))));
             }
             if (HasBoss)
             {
@@ -101,7 +116,9 @@ namespace MarkSlash.Stages
             float start = firstSight - LeadIn;
             if (HasBoss)
                 start = MathF.Min(start, Boss.appearTime);
-            return MathF.Max(0f, start);
+            // A stage pushed back by FitTo may start before 0 by as much as it was pushed, so the
+            // push does not show as a shorter lead-in.
+            return MathF.Max(-Delay, start);
         }
 
         static float Hidden(float from, float entry, float speed) => speed > 0f ? MathF.Max(0f, from - entry) / speed : 0f;
@@ -205,6 +222,11 @@ namespace MarkSlash.Stages
             AppendFloat(sb, s.time);
             AppendFloat(sb, s.angle);
             AppendFloat(sb, s.speed);
+            // Left out when default, so stages made before these existed keep their fingerprints.
+            if (s.kind != EnemyKind.Normal)
+                sb.Append('k').Append((int)s.kind).Append(',');
+            if (s.motion != EnemyMotion.Steady)
+                sb.Append('m').Append((int)s.motion).Append(',');
             if (s.symbols != null)
             {
                 foreach (var symbol in s.symbols)

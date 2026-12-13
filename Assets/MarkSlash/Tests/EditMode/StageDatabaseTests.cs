@@ -156,5 +156,34 @@ namespace MarkSlash.Tests
             db.SetStages(new[] { Stage(SymbolId.Horizontal), Stage(SymbolId.Circle) });
             CollectionAssert.AreEqual(new[] { SymbolId.Circle }, db.NewSymbolsIn(2), "new stages start a new cache");
         }
+            [Test]
+        public void ArmoredEnemiesAreExplainedOnTheFirstStageWithThem()
+        {
+            var armored = ScriptableObject.CreateInstance<StageData>();
+            armored.SetSpawns(new[] { new SpawnEntry(0f, new[] { SymbolId.Horizontal, SymbolId.Vertical, SymbolId.V }, 0f, 0.5f, EnemyKind.Armored) });
+            var again = ScriptableObject.CreateInstance<StageData>();
+            again.SetSpawns(new[] { new SpawnEntry(0f, new[] { SymbolId.V, SymbolId.Vertical, SymbolId.Horizontal }, 0f, 0.5f, EnemyKind.Armored) });
+            _created.Add(armored);
+            _created.Add(again);
+
+            var db = ScriptableObject.CreateInstance<StageDatabase>();
+            _created.Add(db);
+            db.SetStages(new[] { Stage(SymbolId.Horizontal, SymbolId.Vertical, SymbolId.V), armored, again });
+            Assert.IsFalse(db.IntroducesArmored(1));
+            Assert.IsTrue(db.IntroducesArmored(2));
+            Assert.IsFalse(db.IntroducesArmored(3));
+            Assert.IsFalse(db.IntroducesArmored(4));
+
+            // Stages past the list come with armored enemies already known.
+            var settings = ScriptableObject.CreateInstance<DifficultySettings>();
+            _created.Add(settings);
+            var endless = ScriptableObject.CreateInstance<StageDatabase>();
+            _created.Add(endless);
+            endless.SetStages(new[] { Stage(SymbolId.Horizontal) });
+            endless.SetEndless(settings);
+            Assert.IsFalse(endless.IntroducesArmored(20));
+            Assert.IsFalse(endless.IntroducesArmored(101));
+            endless.ClearGenerated();
+        }
     }
 }

@@ -33,6 +33,8 @@ namespace MarkSlash.Gameplay
         [SerializeField] Camera gameCamera;
         [SerializeField] Hero hero;
         [SerializeField] Enemy enemyPrefab;
+        [Tooltip("Used for armored enemies. Falls back to the enemy prefab when empty.")]
+        [SerializeField] Enemy armoredPrefab;
         [SerializeField] Boss bossPrefab;
         [SerializeField] Transform enemyRoot;
         [SerializeField] StrokeInput strokeInput;
@@ -60,6 +62,9 @@ namespace MarkSlash.Gameplay
         public bool IsInvulnerable => Time.time < _invulnerableUntil;
         public float EnemyTimeScale => strokeInput != null && strokeInput.IsDrawing ? drawingSlowFactor : 1f;
         public SymbolId? TutorialSymbol => State == GameState.Tutorial && _tutorialQueue.Count > 0 ? _tutorialQueue.Peek() : (SymbolId?)null;
+        // The armored enemy shown when armored enemies first appear, while that explanation is up.
+        public Enemy TutorialEnemy => State == GameState.Tutorial ? _tutorialEnemy : null;
+        public bool ArmorTutorialPending => _armorTutorialPending;
         public RecognitionResult LastRecognition { get; private set; }
         public int MissCount { get; private set; }
         public StageContent Stage => _stage;
@@ -87,6 +92,8 @@ namespace MarkSlash.Gameplay
                 arena.spawnMargin = spawnMargin;
                 arena.heroRadius = hero.Radius;
                 arena.enemyRadius = enemyPrefab.Radius;
+                if (armoredPrefab != null)
+                    arena.armoredRadius = armoredPrefab.Radius;
                 if (bossPrefab != null)
                     arena.bossRadius = bossPrefab.Radius;
                 arena.invulnerableDuration = invulnerableDuration;
@@ -95,8 +102,15 @@ namespace MarkSlash.Gameplay
             }
         }
 
+        // An armored enemy lost a plate and still stands.
+        public event System.Action<Enemy> ArmorBroken;
+        // An enemy fell to a stroke (not to touching the hero).
+        public event System.Action<Enemy> EnemyDefeated;
+
         readonly List<Enemy> _enemies = new List<Enemy>();
         readonly Queue<SymbolId> _tutorialQueue = new Queue<SymbolId>();
+        bool _armorTutorialPending;
+        Enemy _tutorialEnemy;
         UnistrokeRecognizer _recognizer;
         RecognitionLog _recognitionLog;
         ScoreKeeper _score;
@@ -192,6 +206,8 @@ namespace MarkSlash.Gameplay
             strokeInput.AcceptInput = true;
 
             _tutorialQueue.Clear();
+            RemoveTutorialEnemy();
+            _armorTutorialPending = false;
             if (stageDatabase != null)
             {
                 foreach (var symbol in stageDatabase.NewSymbolsIn(stageNumber))
@@ -199,6 +215,7 @@ namespace MarkSlash.Gameplay
                     if (!Progress.HasSeenTutorial(symbol))
                         _tutorialQueue.Enqueue(symbol);
                 }
+                _armorTutorialPending = stageDatabase.IntroducesArmored(stageNumber) && !Progress.HasSeenIntro(PlayerProgress.ArmoredIntro);
             }
             AdvanceTutorial();
             if (sound != null)
@@ -281,6 +298,9 @@ namespace MarkSlash.Gameplay
             if (BackInput.WasPressed())
                 Back();
 
+            if (State == GameState.Tutorial && _tutorialEnemy != null)
+                _tutorialEnemy.Step(hero.transform.position, Time.deltaTime);
+
             if (State != GameState.Playing)
                 return;
 
@@ -320,18 +340,40 @@ namespace MarkSlash.Gameplay
             if (entry.SymbolCount == 0)
                 return null;
             Arena.Direction(entry.angle, out float x, out float y);
-            float distance = Arena.SpawnDistance - Mathf.Max(0f, late) * entry.speed;
-            var position = hero.transform.position + new Vector3(x, y, 0f) * distance;
-            return SpawnAt(entry.symbols, position, entry.speed);
+            var approach = Approach.Start(entry, Arena.SpawnDistance);
+            approach.Advance(Mathf.Max(0f, late));
+            var position = hero.transform.position + new Vector3(x, y, 0f) * approach.Distance;
+            var enemy = SpawnAt(entry.symbols, position, entry.speed, entry.kind, entry.motion);
+            return enemy;
         }
 
         public Enemy SpawnAt(SymbolId symbol, Vector3 position, float speed) => SpawnAt(new[] { symbol }, position, speed);
 
-        public Enemy SpawnAt(IReadOnlyList<SymbolId> symbols, Vector3 position, float speed)
+        public Enemy SpawnAt(IReadOnlyList<SymbolId> symbols, Vector3 position, float speed,
+            EnemyKind kind = EnemyKind.Normal, EnemyMotion motion = EnemyMotion.Steady)
         {
-            var enemy = Instantiate(enemyPrefab, position, Quaternion.identity, enemyRoot);
-            enemy.Init(symbols, speed, Art, Theme != null ? Theme.Get(ThemeSlot.Enemy) : null);
+            var enemy = CreateEnemy(symbols, position, speed, kind, motion);
             _enemies.Add(enemy);
+            return enemy;
+        }
+
+        Enemy CreateEnemy(IReadOnlyList<SymbolId> symbols, Vector3 position, float speed, EnemyKind kind, EnemyMotion motion)
+        {
+            bool armored = kind == EnemyKind.Armored;
+            var prefab = armored && armoredPrefab != null ? armoredPrefab : enemyPrefab;
+            var enemy = Instantiate(prefab, position, Quaternion.identity, enemyRoot);
+            var sprite = Theme != null ? Theme.Get(armored ? ThemeSlot.ArmoredEnemy : ThemeSlot.Enemy) : null;
+            if (armored && sprite == null && Theme != null)
+                sprite = Theme.Get(ThemeSlot.Enemy);
+            var center = hero.transform.position;
+            enemy.Init(symbols, kind, motion, speed, center, Art, sprite);
+            if (armored)
+            {
+                var arena = Arena;
+                var offset = position - center;
+                float angle = Mathf.Atan2(offset.x, offset.y) * Mathf.Rad2Deg;
+                enemy.SetRecoil(arena.armorKnockback, arena.armorStagger, arena.RecoilLimit(angle));
+            }
             return enemy;
         }
 
@@ -462,9 +504,67 @@ namespace MarkSlash.Gameplay
                 return;
             }
 
+            if (_armorTutorialPending)
+            {
+                State = GameState.Tutorial;
+                tutorialGuide.gameObject.SetActive(false);
+                if (_tutorialEnemy == null)
+                    _tutorialEnemy = CreateEnemy(ArmorTutorialPlates(), tutorialGuide.transform.position, 0f, EnemyKind.Armored, EnemyMotion.Steady);
+                hud.ShowTutorial(true, false, true);
+                return;
+            }
+
+            RemoveTutorialEnemy();
             tutorialGuide.gameObject.SetActive(false);
             hud.ShowTutorial(false, false);
             State = GameState.Playing;
+        }
+
+        // The plates of the first armored enemy in the stage, so the explanation shows what is coming.
+        IReadOnlyList<SymbolId> ArmorTutorialPlates()
+        {
+            if (_stage != null)
+            {
+                foreach (var s in _stage.Spawns)
+                {
+                    if (s.IsArmored && s.SymbolCount > 0)
+                        return s.symbols;
+                }
+            }
+            return new[] { SymbolId.Horizontal, SymbolId.Vertical, SymbolId.V };
+        }
+
+        // During the explanation the shown armored enemy takes strokes like in play; once it
+        // falls the explanation is done.
+        void StrikeTutorialEnemy(SymbolId symbol, IReadOnlyList<Vector2> points)
+        {
+            if (_tutorialEnemy == null || !_tutorialEnemy.Strike(symbol, out bool defeated))
+            {
+                ShowMiss(points);
+                return;
+            }
+            if (!defeated)
+            {
+                SpawnEffect(EffectCue.ArmorBreak, _tutorialEnemy.transform.position);
+                PlaySound(SoundCue.ArmorBreak);
+                ArmorBroken?.Invoke(_tutorialEnemy);
+                return;
+            }
+
+            SpawnEffect(EffectCue.EnemyDefeat, _tutorialEnemy.transform.position);
+            PlaySound(SoundCue.EnemyDefeat);
+            RemoveTutorialEnemy();
+            _armorTutorialPending = false;
+            if (Progress.MarkIntroSeen(PlayerProgress.ArmoredIntro))
+                Progress.Save();
+            AdvanceTutorial();
+        }
+
+        void RemoveTutorialEnemy()
+        {
+            if (_tutorialEnemy != null)
+                Destroy(_tutorialEnemy.gameObject);
+            _tutorialEnemy = null;
         }
 
         void OnStrokeBegan()
@@ -484,6 +584,15 @@ namespace MarkSlash.Gameplay
             LastRecognition = result;
             LogRecognition(result, points);
             PlaySound(result.Success ? SoundCue.RecognizeSuccess : SoundCue.RecognizeFail);
+
+            if (State == GameState.Tutorial && _tutorialQueue.Count == 0)
+            {
+                if (result.Success)
+                    StrikeTutorialEnemy(result.Symbol, points);
+                else
+                    ShowMiss(points);
+                return;
+            }
 
             if (State == GameState.Tutorial)
             {
@@ -513,8 +622,9 @@ namespace MarkSlash.Gameplay
         // One stroke clears the next symbol of every enemy whose next symbol it is, and of the boss.
         void Strike(SymbolId symbol)
         {
-            int defeatedCount = 0;
-            int symbolsCleared = 0;
+            var hits = new StrokeHits();
+            var broken = new List<Enemy>();
+            var fallen = new List<Enemy>();
             for (int i = _enemies.Count - 1; i >= 0; i--)
             {
                 var enemy = _enemies[i];
@@ -522,22 +632,39 @@ namespace MarkSlash.Gameplay
                     continue;
                 if (defeated)
                 {
-                    defeatedCount++;
+                    if (enemy.IsArmored)
+                        hits.armoredDefeated++;
+                    else
+                        hits.enemiesDefeated++;
                     SpawnEffect(EffectCue.EnemyDefeat, enemy.transform.position);
-                    RemoveEnemyAt(i);
+                    _enemies.RemoveAt(i);
+                    fallen.Add(enemy);
+                }
+                else if (enemy.IsArmored)
+                {
+                    hits.armorBroken++;
+                    SpawnEffect(EffectCue.ArmorBreak, enemy.transform.position);
+                    broken.Add(enemy);
                 }
                 else
                 {
-                    symbolsCleared++;
+                    hits.symbolsCleared++;
                     SpawnEffect(EffectCue.SymbolClear, enemy.transform.position);
                 }
             }
+            foreach (var enemy in broken)
+                ArmorBroken?.Invoke(enemy);
+            foreach (var enemy in fallen)
+            {
+                EnemyDefeated?.Invoke(enemy);
+                if (enemy != null)
+                    Destroy(enemy.gameObject);
+            }
 
-            int bossHits = 0;
             bool bossDefeated = false;
             if (_boss != null && _boss.Strike(symbol, hero.transform.position, Arena))
             {
-                bossHits = 1;
+                hits.bossHits = 1;
                 hud.SetBoss(_boss.Hp, _boss.MaxHp);
                 SpawnEffect(_boss.Hp == 0 ? EffectCue.BossDefeat : EffectCue.BossHit, _boss.transform.position);
                 if (_boss.Hp == 0)
@@ -547,11 +674,14 @@ namespace MarkSlash.Gameplay
                 }
             }
 
-            var stroke = _score.AddStroke(Time.time, defeatedCount, symbolsCleared, bossHits, bossDefeated);
+            hits.bossDefeated = bossDefeated;
+            var stroke = _score.AddStroke(Time.time, hits);
             hud.SetScore(_score.Score);
             hud.SetCombo(_score.ComboAt(Time.time));
-            if (defeatedCount > 0)
+            if (hits.enemiesDefeated + hits.armoredDefeated > 0)
                 PlaySound(SoundCue.EnemyDefeat);
+            if (hits.armorBroken > 0)
+                PlaySound(SoundCue.ArmorBreak);
             if (stroke.ComboRaised)
                 PlaySound(SoundCue.Combo);
             if (bossDefeated)
@@ -588,6 +718,8 @@ namespace MarkSlash.Gameplay
             if (_stage != null && _stage.HasBoss)
                 DefeatBoss();
             ClearEnemies();
+            RemoveTutorialEnemy();
+            _armorTutorialPending = false;
             tutorialGuide.gameObject.SetActive(false);
             hud.ShowTutorial(false, false);
             Clear();
@@ -611,7 +743,7 @@ namespace MarkSlash.Gameplay
                 return;
             bool tutorial = State == GameState.Tutorial;
             var entry = RecognitionLogEntry.Create(result, points, gameCamera.pixelRect, StageNumber, tutorial,
-                tutorial ? _tutorialQueue.Peek() : (SymbolId?)null, strokeInput.StrokeDuration,
+                tutorial && _tutorialQueue.Count > 0 ? _tutorialQueue.Peek() : (SymbolId?)null, strokeInput.StrokeDuration,
                 _recognizer.MinScore, _recognizer.MinMargin, System.DateTime.UtcNow);
             RecognitionLog.Write(entry);
         }
