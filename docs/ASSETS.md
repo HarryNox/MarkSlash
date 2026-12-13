@@ -66,6 +66,103 @@
 3. 各欄がいつ鳴るかは [SPEC.md の「効果音・BGM と演出」](SPEC.md#効果音bgm-と演出) を参照。BGM はループする。
 4. 実際の音量は「欄の Volume × 設定画面の Music / Sound」。
 
+### 用意してある音
+
+`Assets/MarkSlash/Audio/` の音は、すべて `tools/sound/make_sounds.py` で合成したもの（シンセ・ノイズ・エンベロープ・フィルター・ディレイ・リバーブを自前のコードで作っている）。外部の素材は使っていないので、権利の表記は要らない。傾向はネオン調のシンセにそろえてある。
+
+- 効果音：`Audio/Sfx/*.wav`（モノラル、44.1 kHz、16 bit）
+- BGM：`Audio/Music/*.ogg`（ステレオ、44.1 kHz、Ogg Vorbis 品質 7）。小節の切れ目でループし、最後のサンプルから最初のサンプルへそのままつながる。
+- 合計 約 10.4 MB
+
+| ファイル | 入れる欄 | 中身 |
+| --- | --- | --- |
+| `stroke_start.wav` | Stroke Start | 書き始めの小さな「チッ」 |
+| `stroke_loop.wav` | （欄なし） | 描いている間のかすかなシャー音。2 秒でループする（`AudioSource.loop` を ON にして、指を離したら止める） |
+| `recognize_success.wav` | Recognize Success | 上がる 2 音のきらめき |
+| `recognize_fail.wav` | Recognize Fail | 下がる 2 回のブザー |
+| `defeat_single.wav` | Enemy Defeat | 撃破。鋭いクリック → 落ちるザップ → 低いパンチ → 光の破片のような高い粒 |
+| `defeat_multi.wav` | （欄なし） | 一筆で 2 体以上倒したときの、厚く長い版（Enemy Defeat の代わりに鳴らす） |
+| `combo_01.wav` 〜 `combo_08.wav` | Combo | コンボの段。C5 D5 E5 G5 A5 C6 D6 E6 と上がる鐘の音（撃破の音に重ねて鳴らす前提で、破裂音は入れていない）。コンボ 2 → `combo_01`、3 → `combo_02`…、9 以上は `combo_08` |
+| `armor_break_1.wav` 〜 `_3.wav` | Armor Break | 装甲が剥がれる金属音。1 枚目・2 枚目・3 枚目（最後の 1 枚）の順に高く、派手になる。3 枚目は砕け散る音 |
+| `damage.wav` | Damage | 被弾。低い衝撃と、歪んで下がるブザー、最初の 0.2 秒はデジタルのノイズ |
+| `boss_appear.wav` | （欄なし） | ボスの登場。警報 → うなりが高まる → 2.3 秒で衝撃（約 6 秒） |
+| `boss_hit.wav` | （欄なし） | ボスにダメージ。重い金属の打撃 |
+| `boss_defeat.wav` | Boss Defeat | ボスの撃破。大爆発と連鎖する小爆発、そのあとに明るい和音が立ち上がる |
+| `stage_start.wav` | （欄なし） | ステージ開始の合図。上がっていくノイズと、0.9 秒で一撃 |
+| `stage_clear.wav` | Stage Clear | クリアのジングル（上がるアルペジオ → 和音） |
+| `star_1.wav` 〜 `star_3.wav` | （欄なし） | 星を 1 つずつ取ったときの音。1 → 3 の順に高く、音が増える |
+| `game_over.wav` | Game Over | 下がる短調の音と、止まりかけのテープのように落ちる最後の音 |
+| `ui_button.wav` | Button | ボタン（上がるブリップ） |
+| `ui_back.wav` | （欄なし） | 戻る・閉じるボタン用（下がるブリップ） |
+| `transition.wav` | （欄なし） | 画面の切り替え（シュッと上がって消える） |
+| `Music/title_bgm.ogg` | Music の Title | 100 BPM、32 小節、76.8 秒。イ短調のゆったりしたシンセウェーブ |
+| `Music/stage_bgm.ogg` | Music の Stage | 126 BPM、40 小節、76.2 秒。4 つ打ちのドライブ感。最後の 4 小節は盛り上げて頭に戻る |
+| `Music/boss_bgm.ogg` | Music の Boss | 150 BPM、48 小節、76.8 秒。ニ短調（和声的短音階）の速いベースと警報 |
+
+「（欄なし）」の音は今の `SoundCue` に欄が無いので、鳴らすには欄を足す配線が要る。
+
+### 音量
+
+| 種類 | 基準 | 測り方 |
+| --- | --- | --- |
+| 効果音（下以外） | -16 LUFS | 400 ms 窓のラウドネスの最大値（ITU-R BS.1770 の K 特性） |
+| 小さくて頻繁な音（`stroke_start`・`ui_button`・`ui_back`・`transition`） | -22 LUFS | 同上 |
+| `stroke_loop` | -32 LUFS | 同上（かすかに聞こえる程度） |
+| BGM | -20 LUFS | 曲全体の積分ラウドネス |
+
+どのファイルも、サンプルのピークと 4 倍オーバーサンプリングした真のピークが -1 dBFS 以下（クリップしない）。BGM は効果音より小さめにしてあるので、欄の `Volume` は 1 のままでよい。
+
+| ファイル | 長さ (秒) | ピーク (dBFS) | 真のピーク (dBTP) | ラウドネス (LUFS) |
+| --- | --- | --- | --- | --- |
+| stroke_start | 0.18 | -2.3 | -2.2 | -22.0 |
+| stroke_loop | 2.00 | -21.5 | -21.5 | -32.5（積分） |
+| recognize_success | 0.80 | -6.9 | -6.8 | -16.0 |
+| recognize_fail | 0.29 | -9.2 | -9.2 | -16.0 |
+| defeat_single | 0.54 | -3.4 | -2.9 | -16.0 |
+| defeat_multi | 0.88 | -2.9 | -2.8 | -16.0 |
+| combo_01 〜 08 | 1.04 〜 1.61 | -4.6 〜 -8.8 | -4.6 〜 -8.8 | -16.0 |
+| armor_break_1 / 2 / 3 | 1.05 / 1.27 / 1.48 | -5.7 / -7.4 / -8.5 | -5.2 / -6.9 / -8.2 | -16.0 |
+| damage | 0.98 | -2.7 | -1.8 | -16.0 |
+| boss_appear | 5.96 | -2.2 | -2.1 | -16.0 |
+| boss_hit | 1.45 | -5.0 | -5.0 | -16.0 |
+| boss_defeat | 4.76 | -4.3 | -4.3 | -16.0 |
+| stage_start | 2.79 | -2.5 | -2.4 | -16.0 |
+| stage_clear | 4.02 | -6.3 | -6.2 | -16.0 |
+| star_1 / 2 / 3 | 1.98 / 2.13 / 2.11 | -7.8 / -6.8 / -7.0 | -7.7 / -5.9 / -6.9 | -16.0 |
+| game_over | 4.35 | -4.0 | -4.0 | -16.0 |
+| ui_button / ui_back | 0.12 / 0.14 | -4.5 / -4.6 | -4.4 / -4.5 | -22.0 |
+| transition | 0.83 | -11.8 | -11.6 | -22.0 |
+| title_bgm | 76.80 | -4.8 | -4.8 | -20.0（積分） |
+| stage_bgm | 76.19 | -6.5 | -6.5 | -20.0（積分） |
+| boss_bgm | 76.80 | -5.8 | -5.2 | -20.0（積分） |
+
+### 取り込みの設定（Unity）
+
+- BGM（`Audio/Music`）：**Load Type** を `Streaming`、**Compression Format** は `Vorbis` のまま。ループは `SoundPlayer` が `loop = true` にする。
+- 効果音（`Audio/Sfx`）：**Load Type** は `Decompress On Load`（短くてよく鳴るので、鳴らすたびに展開しない）。`boss_appear`・`boss_defeat`・`game_over`・`stage_clear` など 4 秒前後のものは `Compressed In Memory` でもよい。
+- 設定を変えると `.meta` が変わるので、音と一緒にコミットする。
+
+### 作り直し方
+
+必要なもの：Python 3、numpy、scipy、ffmpeg（libvorbis 入り）。確かめるスクリプトの画像には matplotlib も使う。
+
+```sh
+python3 tools/sound/make_sounds.py                    # 全部を Assets/MarkSlash/Audio に書き出す
+python3 tools/sound/make_sounds.py defeat_single      # 名前を指定すると、その音だけ
+python3 tools/sound/make_sounds.py --list             # 名前の一覧
+python3 tools/sound/check_sounds.py --plots /tmp/sound-plots
+```
+
+- 乱数の種は音の名前から決めているので、同じ版の numpy・scipy・ffmpeg なら何度作っても同じファイルになる（ハッシュが一致する）。
+- 音を変えるときは `make_sounds.py` の `sfx_…`（効果音）か `song_…`（BGM）の関数を直す。音量の基準はファイル先頭の `SFX_LUFS` などの定数。BGM のテンポと小節数は `MUSIC_TEMPO`（1 拍がちょうど整数サンプルになるテンポにする）。
+- `check_sounds.py` は、上の表の数字を出し、次を確かめて、1 つでも外れたら終了コード 1 を返す：クリップしていない／撃破などの音が 10 ms 以内に最大音量の 6 dB 以内に達する（今はどれも 1 ms 未満）／コンボの段の音程が予定どおり上がっていく（±30 セント以内）／BGM の長さが小節の整数倍で、テンポが書いたとおり／ループのつなぎ目の段差が、前後 20 ms のどの段差より小さい／つなぎ目の符号化の誤差が、曲の途中に置いて符号化したときと変わらない。`--plots` を付けると、各音のスペクトログラム、BGM の拍の線を重ねた図、つなぎ目の波形、コンボの音程の図を書き出す。
+
+### 別の音に差し替える
+
+1. 新しいファイルを `Audio/Sfx` か `Audio/Music` に置く（同じ名前で上書きすれば、欄の設定はそのまま使われる）。
+2. 違う名前にしたときは、`Data/Sounds.asset` の欄に入れ直す。
+3. 音量は、上の表の基準に合わせて書き出すと、ほかの音とそろう。合わせられないときは欄の `Volume` で下げる。
+
 ## 演出（Effects）
 
 1. 演出用のプレハブを作る（パーティクルなど）。位置は出す場所が原点になる。
