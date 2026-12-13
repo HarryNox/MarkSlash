@@ -108,12 +108,9 @@ namespace MarkSlash.Tests
             yield return LoadMain();
             _game.LoadStage(95);
             Assert.AreEqual(GameState.Playing, _game.State);
-            bool shot = false;
-            yield return PlayStage(400f, () => Shoot(ref shot, "stage095", () =>
-                _game.Enemies.Any(e => e.Remaining.Count > 1 && OnScreen(e.transform.position)) && (OnScreenCount() >= 2 || _game.StageTime > 25f)));
+            yield return PlayStage(400f);
             TestContext.WriteLine($"Stage 95: {_game.State}, HP {_game.Hp}, time {_game.StageTime:0.0}s");
             Assert.AreEqual(GameState.Cleared, _game.State);
-            Assert.IsTrue(shot, "screenshot taken");
         }
 
         [UnityTest]
@@ -122,11 +119,9 @@ namespace MarkSlash.Tests
             yield return LoadMain();
             _game.LoadStage(101);
             Assert.AreEqual(GameState.Playing, _game.State);
-            bool shot = false;
-            yield return PlayStage(400f, () => Shoot(ref shot, "stage101", () => OnScreenCount() >= 2 || (_game.StageTime > 20f && OnScreenCount() >= 1)));
+            yield return PlayStage(400f);
             TestContext.WriteLine($"Stage 101: {_game.State}, HP {_game.Hp}, time {_game.StageTime:0.0}s");
             Assert.AreEqual(GameState.Cleared, _game.State);
-            Assert.IsTrue(shot, "screenshot taken");
         }
 
         [UnityTest]
@@ -140,6 +135,17 @@ namespace MarkSlash.Tests
             Assert.AreEqual(GameState.Cleared, _game.State);
             Assert.IsTrue(_game.BossDefeated);
             Assert.IsTrue(shot, "screenshot taken");
+        }
+
+        [UnityTest]
+        public IEnumerator LateStagesFillTheScreenWhenLeftAlone([Values(95, 101)] int stage)
+        {
+            yield return LoadMain();
+            _game.LoadStage(stage);
+            Time.captureDeltaTime = 1f / 30f;
+            yield return WaitFor(() => OnScreenCount() >= 3 && _game.Enemies.Any(e => e.Remaining.Count > 1 && OnScreen(e.transform.position)),
+                60f, "three enemies on screen, one with several symbols");
+            yield return Screenshots.Capture(_camera, $"stage{stage:000}", 720, 1280);
         }
 
         int OnScreenCount() => _game.Enemies.Count(e => e != null && OnScreen(e.transform.position));
