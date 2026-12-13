@@ -14,6 +14,8 @@ namespace MarkSlash.UI
         [SerializeField] Text comboLabel;
         [SerializeField] Text bossLabel;
         [SerializeField] GameObject tutorialPanel;
+        [Tooltip("Explains the rules on the very first tutorial.")]
+        [SerializeField] GameObject tutorialRules;
         [SerializeField] GameObject gameOverPanel;
         [SerializeField] GameObject clearPanel;
         [SerializeField] GameObject pausePanel;
@@ -39,6 +41,7 @@ namespace MarkSlash.UI
         public event Action ResumeClicked;
         public event Action StagesClicked;
 
+        int _shownCombo = -1;
         Button[] _clearButtons;
         Vector2[] _clearSlots;
         RectTransform _clearCard;
@@ -133,8 +136,11 @@ namespace MarkSlash.UI
             if (comboLabel == null)
                 return;
             bool visible = combo >= 2;
-            if (visible)
+            if (visible && combo != _shownCombo)
+            {
                 comboLabel.text = $"{combo} Combo";
+                _shownCombo = combo;
+            }
             if (comboLabel.gameObject.activeSelf != visible)
                 comboLabel.gameObject.SetActive(visible);
         }
@@ -158,7 +164,13 @@ namespace MarkSlash.UI
 
         public string BossText => bossLabel != null && bossLabel.gameObject.activeSelf ? bossLabel.text : null;
 
-        public void ShowTutorial(bool visible) => SetActive(tutorialPanel, visible);
+        public void ShowTutorial(bool visible, bool explainRules)
+        {
+            SetActive(tutorialPanel, visible);
+            SetActive(tutorialRules, visible && explainRules);
+        }
+
+        public bool RulesShown => tutorialRules != null && tutorialRules.activeInHierarchy;
         public void ShowPause(bool visible) => SetActive(pausePanel, visible);
         public void ShowGameOver(bool visible) => SetActive(gameOverPanel, visible);
 

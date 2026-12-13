@@ -109,6 +109,55 @@ namespace MarkSlash.Tests
         }
 
         [UnityTest]
+        public IEnumerator ComboTextIsOnlyRebuiltWhenTheComboChanges()
+        {
+            yield return LoadMain();
+            UseIdleStage(SymbolId.Horizontal);
+            SpawnAround(SymbolId.Horizontal, 0f, 6f);
+            SpawnAround(SymbolId.Horizontal, 180f, 6f);
+            yield return DrawSymbol(SymbolId.Horizontal);
+            string shown = Hud.ComboText;
+            Assert.AreEqual("2 Combo", shown);
+            for (int i = 0; i < 5; i++)
+            {
+                yield return null;
+                Assert.AreSame(shown, Hud.ComboText, "the same text is kept while the combo stands");
+            }
+            SpawnAround(SymbolId.Horizontal, 90f, 6f);
+            yield return DrawSymbol(SymbolId.Horizontal);
+            Assert.AreEqual("3 Combo", Hud.ComboText);
+        }
+
+        // Buttons that change scenes must not cut their own click sound short.
+        [UnityTest]
+        public IEnumerator ButtonSoundOutlivesTheSceneItLeaves()
+        {
+            SceneManager.LoadScene(SceneFlow.TitleScene);
+            yield return WaitForScene(SceneFlow.TitleScene);
+            var set = ScriptableObject.CreateInstance<SoundSet>();
+            _created.Add(set);
+            var clip = AudioClip.Create("Button", 44100, 1, 44100, false);
+            _created.Add(clip);
+            set.Set(SoundCue.Button, clip);
+            var title = UnityEngine.Object.FindAnyObjectByType<TitleScreen>();
+            title.Sound.Sounds = set;
+            int played = 0;
+            AudioSource source = null;
+            title.Sound.SoundPlayed += (cue, c) =>
+            {
+                played += cue == SoundCue.Button ? 1 : 0;
+                source = SoundPlayer.ButtonSource;
+            };
+
+            yield return Click("Main Menu/Play Button");
+            yield return WaitForScene(SceneFlow.GameScene);
+            Assert.AreEqual(1, played);
+            Assert.IsTrue(source != null, "the click is played from a source that outlives the title scene");
+            Assert.AreEqual("DontDestroyOnLoad", source.gameObject.scene.name);
+            Assert.IsTrue(source.enabled && source.gameObject.activeInHierarchy);
+        }
+
+        [UnityTest]
         public IEnumerator EverySoundCueRequestsItsClipAtTheRightMoment()
         {
             yield return LoadMain();

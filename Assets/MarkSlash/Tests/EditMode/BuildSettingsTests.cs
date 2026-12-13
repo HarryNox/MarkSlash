@@ -30,6 +30,36 @@ namespace MarkSlash.Tests
         }
 
         [Test]
+        public void IosTargetAndUnusedSensorsAreSet()
+        {
+            Assert.AreEqual(ProjectSetup.IosMinVersion, PlayerSettings.iOS.targetOSVersionString);
+            Assert.AreEqual("15.0", ProjectSetup.IosMinVersion);
+            Assert.AreEqual(0, PlayerSettings.accelerometerFrequency, "the game does not read the accelerometer");
+        }
+
+        [Test]
+        public void PlayersAskForSixtyFramesASecond()
+        {
+            int before = UnityEngine.Application.targetFrameRate;
+            try
+            {
+                MarkSlash.Flow.FrameRate.Apply();
+                Assert.AreEqual(60, UnityEngine.Application.targetFrameRate);
+            }
+            finally
+            {
+                UnityEngine.Application.targetFrameRate = before;
+            }
+            var launch = typeof(MarkSlash.Flow.FrameRate).GetMethod("ApplyOnLaunch",
+                System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+            Assert.IsNotNull(launch);
+            var attribute = (UnityEngine.RuntimeInitializeOnLoadMethodAttribute)System.Attribute.GetCustomAttribute(
+                launch, typeof(UnityEngine.RuntimeInitializeOnLoadMethodAttribute));
+            Assert.IsNotNull(attribute, "applied on launch");
+            Assert.AreEqual(UnityEngine.RuntimeInitializeLoadType.BeforeSceneLoad, attribute.loadType);
+        }
+
+        [Test]
         public void BuildNumberPrefersArgumentThenEnvironmentThenCommits()
         {
             Func<int> commits = () => 57;

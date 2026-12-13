@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using UnityEngine;
 
 namespace MarkSlash.Progress
@@ -142,6 +141,7 @@ namespace MarkSlash.Progress
             set => _data.recognitionLog = value;
         }
 
+        // Never throws: a failed save only logs a warning, and the game goes on.
         public bool Save()
         {
             try
@@ -149,7 +149,7 @@ namespace MarkSlash.Progress
                 SaveFile.Write(Path, _data);
                 return true;
             }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            catch (Exception e)
             {
                 Debug.LogWarning($"Could not save progress to {Path}: {e.Message}");
                 return false;

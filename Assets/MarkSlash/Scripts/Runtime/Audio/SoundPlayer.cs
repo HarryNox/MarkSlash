@@ -26,6 +26,24 @@ namespace MarkSlash.Audio
 
         float _musicClipVolume = 1f;
 
+        static AudioSource s_buttonSource;
+
+        // Buttons often load another scene, which would cut off a sound played from this one.
+        public static AudioSource ButtonSource
+        {
+            get
+            {
+                if (s_buttonSource == null)
+                {
+                    var go = new GameObject("Button Sound");
+                    DontDestroyOnLoad(go);
+                    s_buttonSource = go.AddComponent<AudioSource>();
+                    s_buttonSource.playOnAwake = false;
+                }
+                return s_buttonSource;
+            }
+        }
+
         void Start()
         {
             ApplyVolumes();
@@ -49,8 +67,16 @@ namespace MarkSlash.Audio
             var clip = sounds != null ? sounds.Get(cue, out volume) : null;
             if (clip == null)
                 return;
-            if (effectSource != null)
+            if (cue == SoundCue.Button)
+            {
+                var source = ButtonSource;
+                source.volume = PlayerProgress.Current.SoundVolume;
+                source.PlayOneShot(clip, volume);
+            }
+            else if (effectSource != null)
+            {
                 effectSource.PlayOneShot(clip, volume);
+            }
             SoundPlayed?.Invoke(cue, clip);
         }
 

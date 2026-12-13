@@ -44,6 +44,8 @@ namespace MarkSlash.Editor
         public const string Version = "1.0.0";
         public const AndroidSdkVersions AndroidMinSdk = AndroidSdkVersions.AndroidApiLevel26;
         public const AndroidSdkVersions AndroidTargetSdk = (AndroidSdkVersions)36;
+        public const string IosMinVersion = "15.0";
+        const float TutorialGuideSize = 2.5f;
 
         [MenuItem("Tools/MarkSlash/Apply Player Settings")]
         public static void ApplyPlayerSettings()
@@ -71,6 +73,8 @@ namespace MarkSlash.Editor
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion = AndroidMinSdk;
             PlayerSettings.Android.targetSdkVersion = AndroidTargetSdk;
+            PlayerSettings.iOS.targetOSVersionString = IosMinVersion;
+            PlayerSettings.accelerometerFrequency = 0;
             UnityEditor.OSXStandalone.UserBuildSettings.architecture = OSArchitecture.x64ARM64;
 
             AssetDatabase.SaveAssets();
@@ -320,12 +324,12 @@ namespace MarkSlash.Editor
             var missMarker = missGo.AddComponent<MissMarker>();
             missGo.SetActive(false);
 
-            var guide = CreateSymbolGraphic(null, unlit, 2.5f, 0.15f, Color.white, 15);
+            var guide = CreateSymbolGraphic(null, unlit, TutorialGuideSize, 0.15f, Color.white, 15);
             guide.name = "Tutorial Guide";
-            guide.transform.position = new Vector3(0f, 3.5f, 0f);
+            guide.transform.position = new Vector3(0f, 4f, 0f);
             guide.gameObject.SetActive(false);
 
-            var hud = BuildUi(camera);
+            var hud = BuildUi(camera, guide.transform);
             var themeApplier = CreateThemeApplier(theme);
             var soundPlayer = CreateSoundPlayer(sounds, hud.gameObject);
             var effectsGo = new GameObject("Effects");
@@ -450,7 +454,7 @@ namespace MarkSlash.Editor
             return safe.transform;
         }
 
-        static GameHud BuildUi(Camera camera)
+        static GameHud BuildUi(Camera camera, Transform tutorialGuide)
         {
             var resources = UiResources();
             var area = CreateCanvas(camera, out var canvasGo);
@@ -474,8 +478,22 @@ namespace MarkSlash.Editor
             var tutorial = new GameObject("Tutorial", typeof(RectTransform));
             tutorial.transform.SetParent(area, false);
             Stretch((RectTransform)tutorial.transform);
-            CreateText(tutorial.transform, resources, "Message", "Draw this symbol", 40, TextAnchor.MiddleCenter,
-                new Vector2(0.5f, 0.62f), Vector2.zero, new Vector2(600f, 80f));
+            // The text hangs just below the guide symbol, in world space, so it never runs into it.
+            var tutorialText = new GameObject("Text", typeof(RectTransform));
+            tutorialText.transform.SetParent(tutorial.transform, false);
+            Place((RectTransform)tutorialText.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(680f, 170f));
+            ((RectTransform)tutorialText.transform).pivot = new Vector2(0.5f, 1f);
+            var textAnchor = tutorialText.AddComponent<WorldPointAnchor>();
+            SetField(textAnchor, "worldCamera", camera);
+            SetField(textAnchor, "target", tutorialGuide);
+            SetField(textAnchor, "offset", new Vector3(0f, -TutorialGuideSize * 0.5f - 0.2f, 0f));
+            var top = new Vector2(0.5f, 1f);
+            CreateText(tutorialText.transform, resources, "Message", "Draw this symbol", 40, TextAnchor.UpperCenter,
+                top, Vector2.zero, new Vector2(680f, 60f));
+            var rules = CreateText(tutorialText.transform, resources, "Rules",
+                "Draw an enemy's symbol anywhere to defeat it.\nEnemies slow down while you draw.", 28, TextAnchor.UpperCenter,
+                top, new Vector2(0f, -70f), new Vector2(680f, 90f));
+            rules.gameObject.SetActive(false);
             tutorial.SetActive(false);
 
             var center = new Vector2(0.5f, 0.5f);
@@ -506,6 +524,7 @@ namespace MarkSlash.Editor
             SetField(hud, "comboLabel", comboLabel);
             SetField(hud, "bossLabel", bossLabel);
             SetField(hud, "tutorialPanel", tutorial);
+            SetField(hud, "tutorialRules", rules.gameObject);
             SetField(hud, "gameOverPanel", gameOver);
             SetField(hud, "clearPanel", clear);
             SetField(hud, "pausePanel", pause);
@@ -851,6 +870,9 @@ namespace MarkSlash.Editor
                     break;
                 case Vector2 v:
                     prop.vector2Value = v;
+                    break;
+                case Vector3 v3:
+                    prop.vector3Value = v3;
                     break;
                 case Object[] objects:
                     prop.arraySize = objects.Length;

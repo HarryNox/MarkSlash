@@ -73,6 +73,7 @@ namespace MarkSlash.Gameplay
         public SoundPlayer Sound => sound;
         public EffectPlayer Effects => effects;
         public Hero Hero => hero;
+        public StageDatabase Database => stageDatabase;
         SymbolArt Art => Theme != null ? Theme.SymbolArt : null;
         PlayerProgress Progress => PlayerProgress.Current;
 
@@ -102,8 +103,8 @@ namespace MarkSlash.Gameplay
         StageContent _stage;
         Boss _boss;
         bool _bossDefeated;
-        int _summonIndex;
-        float _cycleStart;
+        SummonSchedule _summons;
+        readonly List<SpawnEntry> _dueSummons = new List<SpawnEntry>();
         int _spawnIndex;
         float _stageTime;
         float _invulnerableUntil;
@@ -164,11 +165,10 @@ namespace MarkSlash.Gameplay
             ClearEnemies();
             RemoveBoss();
             _bossDefeated = false;
-            _summonIndex = 0;
-            _cycleStart = 0f;
+            _summons = null;
             StageNumber = stageNumber;
             var data = stageDatabase != null ? stageDatabase.Get(stageNumber) : null;
-            _stage = data != null ? data.ToContent() : null;
+            _stage = data != null ? data.ToContent().FitTo(Arena.Reference, Arena) : null;
             _spawnIndex = 0;
             _stageTime = 0f;
             _invulnerableUntil = 0f;
@@ -179,8 +179,6 @@ namespace MarkSlash.Gameplay
             hero.SetBlinking(false, 0f);
             if (effects != null)
                 effects.Clear();
-            if (Progress.NoteReached(stageNumber))
-                Progress.Save();
 
             hud.SetStage(stageNumber);
             hud.SetHp(Hp, maxHp);
@@ -205,6 +203,8 @@ namespace MarkSlash.Gameplay
             AdvanceTutorial();
             if (sound != null)
                 sound.PlayMusic(MusicCue.Stage);
+            if (Progress.NoteReached(stageNumber))
+                Progress.Save();
         }
 
         public void Retry() => LoadStage(StageNumber);
@@ -241,6 +241,19 @@ namespace MarkSlash.Gameplay
         }
 
         public void GoToStageSelect() => SceneFlow.LoadTitle(TitlePage.StageSelect);
+
+        // Going to the background or losing focus pauses, which also drops a half-drawn stroke.
+        void OnApplicationPause(bool paused)
+        {
+            if (paused)
+                Pause();
+        }
+
+        void OnApplicationFocus(bool focused)
+        {
+            if (!focused)
+                Pause();
+        }
 
         // Back pauses during play, resumes when paused, and leaves the result screens.
         public void Back()
@@ -330,27 +343,16 @@ namespace MarkSlash.Gameplay
                     return;
                 _boss = Instantiate(bossPrefab, enemyRoot);
                 _boss.Init(data, Art, center, arena.BossSpawnDistance, Theme != null ? Theme.Get(ThemeSlot.Boss) : null);
-                _cycleStart = data.appearTime;
-                _summonIndex = 0;
+                _summons = new SummonSchedule(data, data.appearTime);
                 hud.SetBoss(_boss.Hp, _boss.MaxHp);
                 if (sound != null)
                     sound.PlayMusic(MusicCue.Boss);
             }
 
-            var summons = data.summons;
-            if (summons.Count > 0)
-            {
-                while (_cycleStart + summons[_summonIndex].time <= _stageTime)
-                {
-                    Spawn(summons[_summonIndex]);
-                    _summonIndex++;
-                    if (_summonIndex >= summons.Count)
-                    {
-                        _summonIndex = 0;
-                        _cycleStart += data.summonCycle;
-                    }
-                }
-            }
+            _dueSummons.Clear();
+            _summons.TakeDue(_stageTime, _dueSummons);
+            foreach (var summon in _dueSummons)
+                Spawn(summon);
 
             _boss.Step(center, dt, arena);
         }
@@ -429,14 +431,18 @@ namespace MarkSlash.Gameplay
             int stars = StarRating.ForClear(Hp, maxHp);
             _score.AddClearBonus(Hp);
             LastClear = Progress.RecordClear(StageNumber, stars, _score.Score);
-            Progress.Save();
 
+            bool hasNext = stageDatabase != null && stageDatabase.Has(StageNumber + 1);
             hud.SetScore(_score.Score);
-            hud.ShowClear(LastClear, _score.MaxCombo, stageDatabase != null && stageDatabase.Has(StageNumber + 1), Theme);
+            hud.ShowClear(LastClear, _score.MaxCombo, hasNext, Theme);
             if (sound != null)
                 sound.StopMusic();
             PlaySound(SoundCue.StageClear);
             SpawnEffect(EffectCue.StageClear, hero.transform.position);
+
+            Progress.Save();
+            if (hasNext)
+                stageDatabase.Prepare(StageNumber + 1);
         }
 
         void AdvanceTutorial()
@@ -446,12 +452,12 @@ namespace MarkSlash.Gameplay
                 State = GameState.Tutorial;
                 tutorialGuide.gameObject.SetActive(true);
                 tutorialGuide.Show(_tutorialQueue.Peek(), Art);
-                hud.ShowTutorial(true);
+                hud.ShowTutorial(true, StageNumber == 1);
                 return;
             }
 
             tutorialGuide.gameObject.SetActive(false);
-            hud.ShowTutorial(false);
+            hud.ShowTutorial(false, false);
             State = GameState.Playing;
         }
 
@@ -577,7 +583,7 @@ namespace MarkSlash.Gameplay
                 DefeatBoss();
             ClearEnemies();
             tutorialGuide.gameObject.SetActive(false);
-            hud.ShowTutorial(false);
+            hud.ShowTutorial(false, false);
             Clear();
         }
 

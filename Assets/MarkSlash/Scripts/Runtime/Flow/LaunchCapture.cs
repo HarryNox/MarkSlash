@@ -41,7 +41,7 @@ namespace MarkSlash.Flow
             yield return new WaitForEndOfFrame();
             ScreenCapture.CaptureScreenshot(_path);
             yield return new WaitForSecondsRealtime(1f);
-            Debug.Log($"Captured {_path} at {Screen.width}x{Screen.height}, data {Application.persistentDataPath}");
+            Debug.Log($"Captured {_path} at {Screen.width}x{Screen.height}, target frame rate {Application.targetFrameRate}, data {Application.persistentDataPath}");
             Application.Quit();
         }
     }

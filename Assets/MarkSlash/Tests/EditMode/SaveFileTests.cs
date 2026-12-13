@@ -219,5 +219,39 @@ namespace MarkSlash.Tests
             UnityEngine.TestTools.LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("Could not save progress"));
             Assert.IsFalse(p.Save());
         }
+
+        // Errors outside file access (here a path the runtime refuses) must not escape either.
+        [Test]
+        public void UnexpectedSaveErrorIsReportedNotThrown()
+        {
+            var p = SampleProgress(_dir + "/bad\0name/progress.json");
+            UnityEngine.TestTools.LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("Could not save progress"));
+            bool saved = true;
+            Assert.DoesNotThrow(() => saved = p.Save());
+            Assert.IsFalse(saved);
+        }
+
+        // The path used when File.Replace is not available: the old save becomes the backup.
+        [Test]
+        public void ReplacingByMoveKeepsTheOldSaveAsBackup()
+        {
+            SampleProgress(_path).Save();
+            var newer = SampleProgress(_path);
+            newer.RecordClear(4, 3, 100);
+            string tmp = SaveFile.TempPath(_path);
+            File.WriteAllText(tmp, JsonUtility.ToJson(newer.Data));
+            WriteRaw(SaveFile.BackupPath(_path), "old backup");
+
+            SaveFile.ReplaceByMove(tmp, _path, SaveFile.BackupPath(_path));
+
+            Assert.IsFalse(File.Exists(tmp));
+            Assert.AreEqual(5, PlayerProgress.Load(_path).UnlockedThrough);
+            Assert.AreEqual(4, new PlayerProgress(_path, SaveFile.Load(SaveFile.BackupPath(_path), out _)).UnlockedThrough);
+
+            File.Delete(_path);
+            File.WriteAllText(tmp, JsonUtility.ToJson(newer.Data));
+            SaveFile.ReplaceByMove(tmp, _path, SaveFile.BackupPath(_path));
+            Assert.AreEqual(5, PlayerProgress.Load(_path).UnlockedThrough, "works without an old save too");
+        }
     }
 }

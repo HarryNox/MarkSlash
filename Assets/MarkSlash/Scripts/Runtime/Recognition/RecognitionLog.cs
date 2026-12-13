@@ -121,7 +121,7 @@ namespace MarkSlash.Recognition
                 File.AppendAllText(Path, line, new UTF8Encoding(false));
                 return true;
             }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            catch (Exception e)
             {
                 Debug.LogWarning($"Could not write the recognition log {Path}: {e.Message}");
                 return false;

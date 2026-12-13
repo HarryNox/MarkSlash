@@ -98,12 +98,24 @@ namespace MarkSlash.Progress
             {
                 File.Replace(tmp, path, BackupPath(path));
             }
-            catch (Exception e) when (e is PlatformNotSupportedException || e is IOException || e is UnauthorizedAccessException)
+            catch (Exception)
             {
-                File.Copy(path, BackupPath(path), true);
-                File.Delete(path);
-                File.Move(tmp, path);
+                // Some runtimes do not support File.Replace.
+                ReplaceByMove(tmp, path, BackupPath(path));
             }
+        }
+
+        // The save becomes the backup, then the new file takes its place. A crash in between
+        // leaves the backup, which Load falls back to.
+        internal static void ReplaceByMove(string tmp, string path, string backup)
+        {
+            if (File.Exists(path))
+            {
+                if (File.Exists(backup))
+                    File.Delete(backup);
+                File.Move(path, backup);
+            }
+            File.Move(tmp, path);
         }
 
         static SaveData TryRead(string path, out LoadStatus status)
@@ -119,7 +131,7 @@ namespace MarkSlash.Progress
             {
                 json = File.ReadAllText(path, Encoding.UTF8);
             }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            catch (Exception)
             {
                 status = LoadStatus.Corrupt;
                 return null;
