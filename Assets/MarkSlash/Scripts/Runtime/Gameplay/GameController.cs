@@ -97,6 +97,7 @@ namespace MarkSlash.Gameplay
         readonly List<Enemy> _enemies = new List<Enemy>();
         readonly Queue<SymbolId> _tutorialQueue = new Queue<SymbolId>();
         UnistrokeRecognizer _recognizer;
+        RecognitionLog _recognitionLog;
         ScoreKeeper _score;
         StageContent _stage;
         Boss _boss;
@@ -469,6 +470,7 @@ namespace MarkSlash.Gameplay
 
             var result = _recognizer.Recognize(points);
             LastRecognition = result;
+            LogRecognition(result, points);
             PlaySound(result.Success ? SoundCue.RecognizeSuccess : SoundCue.RecognizeFail);
 
             if (State == GameState.Tutorial)
@@ -577,6 +579,29 @@ namespace MarkSlash.Gameplay
             tutorialGuide.gameObject.SetActive(false);
             hud.ShowTutorial(false);
             Clear();
+        }
+
+        public RecognitionLog RecognitionLog
+        {
+            get
+            {
+                var path = RecognitionLog.PathNextTo(Progress.Path);
+                if (_recognitionLog == null || _recognitionLog.Path != path)
+                    _recognitionLog = new RecognitionLog(path);
+                _recognitionLog.Enabled = Progress.RecognitionLogEnabled;
+                return _recognitionLog;
+            }
+        }
+
+        void LogRecognition(RecognitionResult result, IReadOnlyList<Vector2> points)
+        {
+            if (!Progress.RecognitionLogEnabled)
+                return;
+            bool tutorial = State == GameState.Tutorial;
+            var entry = RecognitionLogEntry.Create(result, points, gameCamera.pixelRect, StageNumber, tutorial,
+                tutorial ? _tutorialQueue.Peek() : (SymbolId?)null, strokeInput.StrokeDuration,
+                _recognizer.MinScore, _recognizer.MinMargin, System.DateTime.UtcNow);
+            RecognitionLog.Write(entry);
         }
 
         bool IsTap(IReadOnlyList<Vector2> points)

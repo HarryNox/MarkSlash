@@ -38,12 +38,19 @@ namespace MarkSlash.Editor
         const string CirclePath = ArtDir + "/Circle.png";
         const string UnlitMaterialPath = "Packages/com.unity.render-pipelines.universal/Runtime/Materials/Sprite-Unlit-Default.mat";
 
-        public const string ApplicationId = "com.markslash.game";
+        public const string ApplicationId = "com.harrynox.markslash";
+        public const string ProductName = "MarkSlash";
+        public const string CompanyName = "HarryNox";
+        public const string Version = "1.0.0";
+        public const AndroidSdkVersions AndroidMinSdk = AndroidSdkVersions.AndroidApiLevel26;
+        public const AndroidSdkVersions AndroidTargetSdk = (AndroidSdkVersions)36;
 
         [MenuItem("Tools/MarkSlash/Apply Player Settings")]
         public static void ApplyPlayerSettings()
         {
-            PlayerSettings.productName = "MarkSlash";
+            PlayerSettings.productName = ProductName;
+            PlayerSettings.companyName = CompanyName;
+            PlayerSettings.bundleVersion = Version;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             PlayerSettings.allowedAutorotateToPortrait = true;
             PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
@@ -60,7 +67,11 @@ namespace MarkSlash.Editor
                 PlayerSettings.SetApplicationIdentifier(target, ApplicationId);
 
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            PlayerSettings.Android.minSdkVersion = AndroidMinSdk;
+            PlayerSettings.Android.targetSdkVersion = AndroidTargetSdk;
+            UnityEditor.OSXStandalone.UserBuildSettings.architecture = OSArchitecture.x64ARM64;
 
             AssetDatabase.SaveAssets();
         }
@@ -576,16 +587,23 @@ namespace MarkSlash.Editor
             select.SetActive(false);
 
             var settings = CreateContainer(area, "Settings");
-            CreateText(settings.transform, resources, "Header", "Settings", 48, TextAnchor.MiddleCenter,
+            var settingsHeader = CreateText(settings.transform, resources, "Header", "Settings", 48, TextAnchor.MiddleCenter,
                 new Vector2(0.5f, 1f), new Vector2(0f, -40f), new Vector2(600f, 80f));
+            settingsHeader.raycastTarget = true;
+            var secretTap = settingsHeader.gameObject.AddComponent<TapCounter>();
             var music = CreateVolumeRow(settings.transform, resources, "Music", 160f, out var musicValue);
             var sound = CreateVolumeRow(settings.transform, resources, "Sound", 0f, out var soundValue);
+            var logRow = CreateRecognitionLogRow(settings.transform, resources, -180f, out var logToggle, out var logPath);
             var settingsBack = CreateButton(settings.transform, resources, "Back Button", "Back", new Vector2(0.5f, 0f), new Vector2(0f, 30f), new Vector2(260f, 80f));
             var settingsView = settings.AddComponent<SettingsView>();
             SetField(settingsView, "musicSlider", music);
             SetField(settingsView, "soundSlider", sound);
             SetField(settingsView, "musicValue", musicValue);
             SetField(settingsView, "soundValue", soundValue);
+            SetField(settingsView, "secretTap", secretTap);
+            SetField(settingsView, "recognitionLogRow", logRow);
+            SetField(settingsView, "recognitionLogToggle", logToggle);
+            SetField(settingsView, "recognitionLogPath", logPath);
             settings.SetActive(false);
 
             var themeApplier = CreateThemeApplier(theme);
@@ -680,6 +698,47 @@ namespace MarkSlash.Editor
             AddThemedImage(go.transform.Find("Fill Area/Fill"), ThemeSlot.SliderFill);
             AddThemedImage(go.transform.Find("Handle Slide Area/Handle"), ThemeSlot.SliderHandle);
             return slider;
+        }
+
+        // Hidden until the settings header is tapped several times. Shows where the log is written.
+        static GameObject CreateRecognitionLogRow(Transform parent, DefaultControls.Resources resources, float y, out Toggle toggle, out Text path)
+        {
+            var center = new Vector2(0.5f, 0.5f);
+            var row = new GameObject("Recognition Log", typeof(RectTransform));
+            row.transform.SetParent(parent, false);
+            Place((RectTransform)row.transform, center, new Vector2(0f, y), new Vector2(600f, 160f));
+
+            var go = DefaultControls.CreateToggle(resources);
+            go.name = "Recognition Log Toggle";
+            go.transform.SetParent(row.transform, false);
+            Place((RectTransform)go.transform, new Vector2(0.5f, 1f), new Vector2(0f, 0f), new Vector2(600f, 60f));
+            toggle = go.GetComponent<Toggle>();
+            toggle.isOn = false;
+            var background = (RectTransform)go.transform.Find("Background");
+            background.anchorMin = new Vector2(0f, 0.5f);
+            background.anchorMax = new Vector2(0f, 0.5f);
+            background.pivot = new Vector2(0f, 0.5f);
+            background.anchoredPosition = Vector2.zero;
+            background.sizeDelta = new Vector2(50f, 50f);
+            var check = (RectTransform)background.Find("Checkmark");
+            check.anchorMin = Vector2.zero;
+            check.anchorMax = Vector2.one;
+            check.offsetMin = new Vector2(5f, 5f);
+            check.offsetMax = new Vector2(-5f, -5f);
+            var label = go.GetComponentInChildren<Text>();
+            label.text = "Recognition Log";
+            label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            label.fontSize = 36;
+            label.alignment = TextAnchor.MiddleLeft;
+            var labelRect = (RectTransform)label.transform;
+            labelRect.offsetMin = new Vector2(70f, 0f);
+            labelRect.offsetMax = Vector2.zero;
+
+            path = CreateText(row.transform, resources, "Path", "", 20, TextAnchor.UpperLeft,
+                new Vector2(0.5f, 1f), new Vector2(0f, -70f), new Vector2(600f, 90f));
+            path.horizontalOverflow = HorizontalWrapMode.Wrap;
+            row.SetActive(false);
+            return row;
         }
 
         static void AddThemedImage(Transform target, ThemeSlot slot)

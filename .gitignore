@@ -47,3 +47,6 @@ Thumbs.db
 # Test output
 TestResults*.xml
 
+# Signing keys
+*.keystore
+*.jks

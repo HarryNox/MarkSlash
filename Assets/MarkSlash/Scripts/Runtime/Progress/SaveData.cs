@@ -27,6 +27,7 @@ namespace MarkSlash.Progress
         public int maxReachedStage = 1;
         public float musicVolume = DefaultMusicVolume;
         public float soundVolume = DefaultSoundVolume;
+        public bool recognitionLog;
 
         public void Sanitize()
         {

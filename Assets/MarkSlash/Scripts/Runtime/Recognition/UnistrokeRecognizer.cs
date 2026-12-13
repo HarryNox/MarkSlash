@@ -8,13 +8,29 @@ namespace MarkSlash.Recognition
         public readonly bool Success;
         public readonly SymbolId Symbol;
         public readonly float Score;
+        // The closest symbol even when the stroke was rejected, and the closest different symbol.
+        public readonly SymbolId Candidate;
+        public readonly bool HasRunnerUp;
+        public readonly SymbolId RunnerUp;
+        public readonly float RunnerUpScore;
 
         public RecognitionResult(bool success, SymbolId symbol, float score)
+            : this(success, symbol, score, symbol, false, default, 0f)
+        {
+        }
+
+        public RecognitionResult(bool success, SymbolId symbol, float score, SymbolId candidate, bool hasRunnerUp, SymbolId runnerUp, float runnerUpScore)
         {
             Success = success;
             Symbol = symbol;
             Score = score;
+            Candidate = candidate;
+            HasRunnerUp = hasRunnerUp;
+            RunnerUp = runnerUp;
+            RunnerUpScore = runnerUpScore;
         }
+
+        public float Margin => HasRunnerUp ? Score - RunnerUpScore : Score;
 
         public static RecognitionResult Fail(float score = 0f) => new RecognitionResult(false, default, score);
     }
@@ -86,27 +102,33 @@ namespace MarkSlash.Recognition
             float best = float.MaxValue;
             float runnerUp = float.MaxValue;
             SymbolId bestId = default;
+            SymbolId runnerUpId = default;
             foreach (var t in _templates)
             {
                 float d = DistanceAtBestAngle(normalized, t.Points, -AngleRange, AngleRange, AnglePrecision);
                 if (d < best)
                 {
                     if (t.Id != bestId)
+                    {
                         runnerUp = best;
+                        runnerUpId = bestId;
+                    }
                     best = d;
                     bestId = t.Id;
                 }
                 else if (d < runnerUp && t.Id != bestId)
                 {
                     runnerUp = d;
+                    runnerUpId = t.Id;
                 }
             }
 
             float score = ToScore(best);
-            bool ambiguous = ToScore(runnerUp) > score - MinMargin;
-            return score >= MinScore && !ambiguous
-                ? new RecognitionResult(true, bestId, score)
-                : RecognitionResult.Fail(score);
+            bool hasRunnerUp = runnerUp < float.MaxValue;
+            float runnerUpScore = hasRunnerUp ? ToScore(runnerUp) : 0f;
+            bool ambiguous = hasRunnerUp && runnerUpScore > score - MinMargin;
+            bool success = score >= MinScore && !ambiguous;
+            return new RecognitionResult(success, success ? bestId : default, score, bestId, hasRunnerUp, runnerUpId, runnerUpScore);
         }
 
         static float ToScore(float distance) => 1f - distance / HalfDiagonal;

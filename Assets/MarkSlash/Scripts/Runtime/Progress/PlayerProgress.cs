@@ -136,6 +136,12 @@ namespace MarkSlash.Progress
             set => _data.soundVolume = Mathf.Clamp01(value);
         }
 
+        public bool RecognitionLogEnabled
+        {
+            get => _data.recognitionLog;
+            set => _data.recognitionLog = value;
+        }
+
         public bool Save()
         {
             try

@@ -1,5 +1,6 @@
 using System;
 using MarkSlash.Progress;
+using MarkSlash.Recognition;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -12,6 +13,12 @@ namespace MarkSlash.UI
         [SerializeField] Text musicValue;
         [SerializeField] Text soundValue;
 
+        [Header("Hidden: tap the header to show")]
+        [SerializeField] TapCounter secretTap;
+        [SerializeField] GameObject recognitionLogRow;
+        [SerializeField] Toggle recognitionLogToggle;
+        [SerializeField] Text recognitionLogPath;
+
         public event Action Changed;
 
         PlayerProgress _progress;
@@ -20,11 +27,18 @@ namespace MarkSlash.UI
         public bool Dirty { get; set; }
         public Slider MusicSlider => musicSlider;
         public Slider SoundSlider => soundSlider;
+        public Toggle RecognitionLogToggle => recognitionLogToggle;
+        public bool RecognitionLogRowVisible => recognitionLogRow != null && recognitionLogRow.activeSelf;
+        public TapCounter SecretTap => secretTap;
 
         void Awake()
         {
             musicSlider.onValueChanged.AddListener(v => Set(v, true));
             soundSlider.onValueChanged.AddListener(v => Set(v, false));
+            if (recognitionLogToggle != null)
+                recognitionLogToggle.onValueChanged.AddListener(SetRecognitionLog);
+            if (secretTap != null)
+                secretTap.Triggered += () => ShowRecognitionLogRow(true);
         }
 
         public void Open(PlayerProgress progress)
@@ -33,8 +47,30 @@ namespace MarkSlash.UI
             _refreshing = true;
             musicSlider.SetValueWithoutNotify(progress.MusicVolume);
             soundSlider.SetValueWithoutNotify(progress.SoundVolume);
+            if (recognitionLogToggle != null)
+                recognitionLogToggle.SetIsOnWithoutNotify(progress.RecognitionLogEnabled);
             _refreshing = false;
+            ShowRecognitionLogRow(progress.RecognitionLogEnabled);
             RefreshLabels();
+        }
+
+        void ShowRecognitionLogRow(bool visible)
+        {
+            if (recognitionLogRow != null)
+                recognitionLogRow.SetActive(visible);
+            if (recognitionLogPath != null && _progress != null)
+                recognitionLogPath.text = RecognitionLog.PathNextTo(_progress.Path);
+        }
+
+        void SetRecognitionLog(bool on)
+        {
+            if (_refreshing || _progress == null || _progress.RecognitionLogEnabled == on)
+                return;
+            _progress.RecognitionLogEnabled = on;
+            Dirty = true;
+            if (on)
+                Debug.Log($"Recognition log: {RecognitionLog.PathNextTo(_progress.Path)}");
+            Changed?.Invoke();
         }
 
         void Set(float value, bool music)

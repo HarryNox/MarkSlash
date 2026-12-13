@@ -18,10 +18,13 @@ namespace MarkSlash.Input
         public event Action<IReadOnlyList<Vector2>> StrokeEnded;
 
         public bool IsDrawing { get; private set; }
+        public float StrokeDuration { get; private set; }
+        public Rect Viewport => targetCamera.pixelRect;
         public IReadOnlyList<Vector2> Points => _points;
 
         readonly List<Vector2> _points = new List<Vector2>();
         readonly List<RaycastResult> _raycastResults = new List<RaycastResult>();
+        float _beganAt;
         bool _acceptInput = true;
 
         public bool AcceptInput
@@ -78,6 +81,8 @@ namespace MarkSlash.Input
         void Begin(Vector2 position)
         {
             IsDrawing = true;
+            _beganAt = Time.unscaledTime;
+            StrokeDuration = 0f;
             _points.Clear();
             _points.Add(Clamp(position));
             RefreshTrail();
@@ -98,6 +103,7 @@ namespace MarkSlash.Input
         void End()
         {
             IsDrawing = false;
+            StrokeDuration = Time.unscaledTime - _beganAt;
             ClearTrail();
             StrokeEnded?.Invoke(_points);
         }
