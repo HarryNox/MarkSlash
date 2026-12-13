@@ -248,6 +248,43 @@ namespace MarkSlash.Tests
             }
         }
 
+        // The game starts the stage clock past the stretch where nothing is on screen yet. Every
+        // stage must still be clean from there, the boss must never start part way in, and the
+        // first enemy must show LeadIn seconds into play on both screen shapes.
+        [Test]
+        public void EveryStageShowsAnEnemySoonAfterPlayStarts()
+        {
+            var designed = Arena.Reference;
+            var tall = TallArena;
+            var report = new StringBuilder();
+            var failures = new List<string>();
+            foreach (var (n, content) in Stages())
+            {
+                foreach (var (name, arena, stage) in new[] { ("9:16", designed, content), ("20:9", tall, content.FitTo(designed, tall)) })
+                {
+                    float start = stage.StartTime(arena);
+                    Assert.GreaterOrEqual(start, 0f, $"stage {n} at {name}");
+                    if (stage.HasBoss)
+                        Assert.LessOrEqual(start, stage.Boss.appearTime, $"stage {n} at {name}: the boss starts part way in");
+
+                    var from0 = StageSimulator.Simulate(stage, PlayerModel.Reference, arena);
+                    var result = StageSimulator.Simulate(stage, PlayerModel.Reference, arena, start);
+                    float quietBefore = from0.firstSeen;
+                    float quiet = result.firstSeen - start;
+                    report.AppendLine($"Stage {n,3} at {name}: start {start:0.00}s, first enemy seen {quietBefore:0.00}s -> {quiet:0.00}s, {result}");
+                    if (!result.Flawless)
+                        failures.Add($"stage {n} at {name}: {result}");
+                    // Exactly LeadIn when there was a stretch to skip; sooner only when there was none.
+                    float tolerance = 2f * StageSimulator.TimeStep;
+                    bool skipped = start > 0f;
+                    if (quiet > StageContent.LeadIn + tolerance || (skipped && quiet < StageContent.LeadIn - tolerance))
+                        failures.Add($"stage {n} at {name}: first enemy seen {quiet:0.00}s after play starts");
+                }
+            }
+            TestContext.WriteLine(report.ToString());
+            CollectionAssert.IsEmpty(failures);
+        }
+
         [Test]
         public void TheDesignedViewNeedsNoFitting()
         {

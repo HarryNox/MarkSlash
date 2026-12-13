@@ -170,7 +170,7 @@ namespace MarkSlash.Gameplay
             var data = stageDatabase != null ? stageDatabase.Get(stageNumber) : null;
             _stage = data != null ? data.ToContent().FitTo(Arena.Reference, Arena) : null;
             _spawnIndex = 0;
-            _stageTime = 0f;
+            _stageTime = _stage != null ? _stage.StartTime(Arena) : 0f;
             _invulnerableUntil = 0f;
             Hp = maxHp;
             MissCount = 0;
@@ -286,7 +286,7 @@ namespace MarkSlash.Gameplay
 
             float dt = Time.deltaTime * EnemyTimeScale;
             _stageTime += dt;
-            SpawnDue();
+            SpawnDue(dt);
             UpdateBoss(dt);
             MoveEnemies(dt);
             ResolveHits();
@@ -298,24 +298,30 @@ namespace MarkSlash.Gameplay
                 Clear();
         }
 
-        void SpawnDue()
+        // Measured from the start of the frame, so an enemy due during the frame starts at the
+        // spawn distance as before and only ones due before the stage clock began start part way in.
+        void SpawnDue(float dt)
         {
             if (_stage == null)
                 return;
             var spawns = _stage.Spawns;
             while (_spawnIndex < spawns.Count && spawns[_spawnIndex].time <= _stageTime)
             {
-                Spawn(spawns[_spawnIndex]);
+                Spawn(spawns[_spawnIndex], _stageTime - dt - spawns[_spawnIndex].time);
                 _spawnIndex++;
             }
         }
 
-        public Enemy Spawn(SpawnEntry entry)
+        public Enemy Spawn(SpawnEntry entry) => Spawn(entry, 0f);
+
+        // An enemy that was due some time ago starts as far in as it would have walked by now.
+        public Enemy Spawn(SpawnEntry entry, float late)
         {
             if (entry.SymbolCount == 0)
                 return null;
             Arena.Direction(entry.angle, out float x, out float y);
-            var position = hero.transform.position + new Vector3(x, y, 0f) * Arena.SpawnDistance;
+            float distance = Arena.SpawnDistance - Mathf.Max(0f, late) * entry.speed;
+            var position = hero.transform.position + new Vector3(x, y, 0f) * distance;
             return SpawnAt(entry.symbols, position, entry.speed);
         }
 

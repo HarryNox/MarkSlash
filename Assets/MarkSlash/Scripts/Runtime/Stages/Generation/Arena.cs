@@ -66,6 +66,16 @@ namespace MarkSlash.Stages
             return MathF.Min(dx, dy);
         }
 
+        // Distance from the hero at which a body of this radius starts to show along the angle.
+        public float EntryDistance(float angleDeg, float radius)
+        {
+            Direction(angleDeg, out float x, out float y);
+            float ax = MathF.Abs(x), ay = MathF.Abs(y);
+            float dx = ax > 1e-5f ? (halfWidth + radius) / ax : float.MaxValue;
+            float dy = ay > 1e-5f ? (halfHeight + radius) / ay : float.MaxValue;
+            return MathF.Min(dx, dy);
+        }
+
         // Farthest the boss can be pushed back: fully on screen and clear of the HUD along the top.
         public float BossHoldDistance(float angleDeg)
         {

@@ -74,6 +74,38 @@ namespace MarkSlash.Stages
 
         static float Lead(float distance, float speed) => speed > 0f ? distance / speed : 0f;
 
+        // Seconds from the start of play until the first enemy shows on screen.
+        public const float LeadIn = 1f;
+
+        // Enemies start beyond the corners, so one coming in from the side at a low speed can stay
+        // out of sight for many seconds while the screen shows nothing. The stage clock starts at
+        // the returned time instead of 0 so that the first enemy shows LeadIn seconds into play;
+        // enemies already due by then start as far along their way as they would be. Everything
+        // keeps its spacing. The boss is never started part way in.
+        public float StartTime(Arena arena)
+        {
+            float firstSight = float.MaxValue;
+            foreach (var s in Spawns)
+            {
+                if (s.SymbolCount > 0)
+                    firstSight = MathF.Min(firstSight, s.time + Hidden(arena.SpawnDistance, arena.EntryDistance(s.angle, arena.enemyRadius), s.speed));
+            }
+            if (HasBoss)
+            {
+                float entrySpeed = MathF.Max(Boss.speed, arena.bossEntrySpeed);
+                firstSight = MathF.Min(firstSight, Boss.appearTime + Hidden(arena.BossSpawnDistance, arena.EntryDistance(Boss.angle, arena.bossRadius), entrySpeed));
+            }
+            if (firstSight == float.MaxValue)
+                return 0f;
+
+            float start = firstSight - LeadIn;
+            if (HasBoss)
+                start = MathF.Min(start, Boss.appearTime);
+            return MathF.Max(0f, start);
+        }
+
+        static float Hidden(float from, float entry, float speed) => speed > 0f ? MathF.Max(0f, from - entry) / speed : 0f;
+
         // Stable, so entries with the same time keep their order.
         public static void SortByTime(List<SpawnEntry> entries)
         {

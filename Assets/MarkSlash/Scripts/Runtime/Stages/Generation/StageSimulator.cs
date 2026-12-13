@@ -36,6 +36,8 @@ namespace MarkSlash.Stages
         // Smallest time left before contact when a stroke cleared the most urgent target.
         public float minSlack;
         public int peakEnemies;
+        // Stage time at which any part of a body first came on screen, or -1 if none did.
+        public float firstSeen;
 
         public bool Flawless => cleared && hits == 0;
 
@@ -59,9 +61,11 @@ namespace MarkSlash.Stages
             public bool isBoss;
         }
 
-        public static SimulationResult Simulate(StageContent stage, PlayerModel player, Arena arena)
+        // startTime is where the stage clock begins, as in the game (StageContent.StartTime);
+        // enemies due before it start part way in.
+        public static SimulationResult Simulate(StageContent stage, PlayerModel player, Arena arena, float startTime = 0f)
         {
-            var result = new SimulationResult { minSlack = float.MaxValue };
+            var result = new SimulationResult { minSlack = float.MaxValue, firstSeen = -1f };
             var bodies = new List<Body>();
             var spawns = stage.Spawns;
             var boss = stage.HasBoss ? stage.Boss : null;
@@ -77,7 +81,7 @@ namespace MarkSlash.Stages
             Body target = null;
             SymbolId strokeSymbol = default;
             float strokeEnd = -1f;
-            float t = 0f;
+            float t = startTime;
 
             while (t < TimeLimit)
             {
@@ -85,7 +89,7 @@ namespace MarkSlash.Stages
 
                 while (spawnIndex < spawns.Count && spawns[spawnIndex].time <= t)
                 {
-                    AddEnemy(bodies, spawns[spawnIndex], arena);
+                    AddEnemy(bodies, spawns[spawnIndex], arena, startTime - spawns[spawnIndex].time);
                     spawnIndex++;
                 }
 
@@ -109,7 +113,7 @@ namespace MarkSlash.Stages
                     due.Clear();
                     summons.TakeDue(t, due);
                     foreach (var summon in due)
-                        AddEnemy(bodies, summon, arena);
+                        AddEnemy(bodies, summon, arena, 0f);
                 }
 
                 foreach (var b in bodies)
@@ -118,6 +122,8 @@ namespace MarkSlash.Stages
                     b.distance -= speed * TimeStep;
                     if (b.visibleAt < 0f && arena.IsVisible(b.angle, b.distance, 0f))
                         b.visibleAt = t;
+                    if (result.firstSeen < 0f && arena.IsVisible(b.angle, b.distance, b.radius))
+                        result.firstSeen = t;
                 }
                 result.peakEnemies = Math.Max(result.peakEnemies, bodies.Count - (bossBody != null ? 1 : 0));
 
@@ -202,14 +208,14 @@ namespace MarkSlash.Stages
             return result;
         }
 
-        static void AddEnemy(List<Body> bodies, SpawnEntry entry, Arena arena)
+        static void AddEnemy(List<Body> bodies, SpawnEntry entry, Arena arena, float late)
         {
             if (entry.symbols == null || entry.symbols.Length == 0)
                 return;
             var b = new Body
             {
                 angle = entry.angle,
-                distance = arena.SpawnDistance,
+                distance = arena.SpawnDistance - MathF.Max(0f, late) * entry.speed,
                 speed = entry.speed,
                 radius = arena.enemyRadius,
             };

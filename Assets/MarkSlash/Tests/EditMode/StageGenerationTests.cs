@@ -327,6 +327,44 @@ namespace MarkSlash.Tests
         }
 
         [Test]
+        public void StageClockSkipsTheTimeNothingIsOnScreen()
+        {
+            var arena = Arena.Reference;
+            // From the side at 0.5: out of sight from the spawn distance down to the screen edge.
+            var side = new StageContent(new[] { new SpawnEntry(0.5f, SymbolId.Horizontal, 90f, 0.5f) }, null);
+            float hidden = (arena.SpawnDistance - (arena.halfWidth + arena.enemyRadius)) / 0.5f;
+            Assert.Greater(hidden, 10f);
+            Assert.AreEqual(0.5f + hidden - StageContent.LeadIn, side.StartTime(arena), 1e-4f);
+
+            // Starting there, it is first seen LeadIn later, and it reaches the hero after the
+            // same walk as from the far edge.
+            float start = side.StartTime(arena);
+            var late = StageSimulator.Simulate(side, PlayerModel.Reference, arena, start);
+            var full = StageSimulator.Simulate(side, PlayerModel.Reference, arena);
+            Assert.IsTrue(late.Flawless);
+            Assert.AreEqual(StageContent.LeadIn, late.firstSeen - start, 2f * StageSimulator.TimeStep);
+            Assert.AreEqual(full.firstSeen, late.firstSeen, 2f * StageSimulator.TimeStep);
+            Assert.AreEqual(full.duration, late.duration, 2f * StageSimulator.TimeStep);
+
+            // A fast enemy from the top is on screen almost at once: nothing to skip.
+            var top = new StageContent(new[] { new SpawnEntry(0.2f, SymbolId.Horizontal, 0f, 3f) }, null);
+            Assert.AreEqual(0f, top.StartTime(arena));
+            Assert.AreEqual(0f, new StageContent(new SpawnEntry[0], null).StartTime(arena));
+            Assert.AreEqual(0f, new StageContent(new[] { new SpawnEntry(9999f, new SymbolId[0], 0f, 0.1f) }, null).StartTime(arena));
+        }
+
+        [Test]
+        public void StageClockNeverStartsPastTheBoss()
+        {
+            var arena = Arena.Reference;
+            var boss = new BossData { enabled = true, appearTime = 2f, angle = 0f, speed = 0.05f };
+            boss.symbols.Add(SymbolId.Vertical);
+            var content = new StageContent(new[] { new SpawnEntry(30f, SymbolId.Horizontal, 90f, 0.5f) }, boss);
+            arena.bossEntrySpeed = 0.1f;
+            Assert.AreEqual(2f, content.StartTime(arena), 1e-4f);
+        }
+
+        [Test]
         public void SimulatorDetectsAnUnfairStage()
         {
             // Four different symbols arriving together from four sides cannot all be drawn in time.

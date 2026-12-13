@@ -92,7 +92,8 @@ namespace MarkSlash.Tests
             Assert.IsNotNull(_game);
         }
 
-        // A stage whose single spawn is far in the future, so it never clears by itself.
+        // A stage whose single spawn is far in the future and has no enemy, so it never clears by
+        // itself and nothing comes in (the stage clock skips ahead only to the first real enemy).
         protected void UseIdleStage(params SymbolId[] knownSymbols)
         {
             var first = ScriptableObject.CreateInstance<StageData>();
@@ -102,7 +103,7 @@ namespace MarkSlash.Tests
             first.SetSpawns(spawns);
 
             var idle = ScriptableObject.CreateInstance<StageData>();
-            idle.SetSpawns(new[] { new SpawnEntry(9999f, SymbolId.Horizontal, 0f, 0.1f) });
+            idle.SetSpawns(new[] { new SpawnEntry(9999f, new SymbolId[0], 0f, 0.1f) });
 
             var db = ScriptableObject.CreateInstance<StageDatabase>();
             db.SetStages(new[] { first, idle });

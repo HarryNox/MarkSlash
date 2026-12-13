@@ -19,6 +19,7 @@ namespace MarkSlash.Tests
         // Renders the game into a 20:9 target, as a tall phone screen would show it.
         IEnumerator UseScreen(int width, int height)
         {
+            ReleaseTarget();
             _target = new RenderTexture(width, height, 24);
             foreach (var c in Object.FindObjectsByType<Camera>(FindObjectsInactive.Exclude))
                 c.targetTexture = _target;
@@ -28,7 +29,7 @@ namespace MarkSlash.Tests
             yield return null;
         }
 
-        public override void TearDown()
+        void ReleaseTarget()
         {
             foreach (var c in Object.FindObjectsByType<Camera>(FindObjectsInactive.Exclude))
                 c.targetTexture = null;
@@ -38,6 +39,11 @@ namespace MarkSlash.Tests
                 Object.Destroy(_target);
                 _target = null;
             }
+        }
+
+        public override void TearDown()
+        {
+            ReleaseTarget();
             base.TearDown();
         }
 
@@ -60,12 +66,58 @@ namespace MarkSlash.Tests
             for (int i = 0; i < before.Count; i++)
                 Assert.AreEqual(before[i] + lead, after[i], 1e-3f, $"arrival {i}");
 
-            // The first enemy really is spawned at the far edge and reaches the hero on time.
+            // The first enemy starts where it would be after walking in from the far edge since
+            // it was due, so it still reaches the hero on time.
             Time.captureDeltaTime = 1f / 30f;
             var first = _game.Stage.Spawns[0];
+            float start = _game.Stage.StartTime(arena);
             yield return WaitFor(() => _game.Enemies.Count > 0, 30f, "the first enemy");
             var enemy = _game.Enemies[0];
-            Assert.AreEqual(arena.SpawnDistance, enemy.transform.position.magnitude, first.speed * 0.1f);
+            float expected = arena.SpawnDistance - Mathf.Max(0f, start - first.time) * first.speed;
+            Assert.AreEqual(expected, enemy.transform.position.magnitude, first.speed * 0.1f);
+        }
+
+        // Stage 1's first enemy walks in from the side at the lowest speed. Counted from the
+        // corners of a 20:9 screen it used to stay out of sight for over 10 seconds after the
+        // tutorial, which looked like the game had stopped.
+        [UnityTest]
+        public IEnumerator FirstEnemyShowsRightAfterTheTutorialOnATallScreen([Values(1280, 2340, 2400)] int height)
+        {
+            int width = height == 1280 ? 720 : 1080;
+            yield return LoadMain();
+            yield return UseScreen(width, height);
+            _game.LoadStage(1);
+            Assert.AreEqual(GameState.Tutorial, _game.State);
+            yield return Screenshots.Capture(_camera, $"stage1_tutorial_{width}x{height}", width, height);
+            yield return DrawSymbol(SymbolId.Horizontal);
+            Assert.AreEqual(GameState.Playing, _game.State);
+
+            Time.captureDeltaTime = 1f / 30f;
+            float playStart = Time.time;
+            yield return UseScreen(width, height);
+            var arena = _game.Arena;
+            Assert.AreEqual(4.5f * height / width, arena.halfHeight, 0.01f);
+            Assert.IsFalse(AnyEnemyOnScreen(arena), "nothing is on screen the moment play starts");
+            yield return WaitFor(() => AnyEnemyOnScreen(arena), 30f, "an enemy on screen");
+            float quiet = Time.time - playStart;
+            TestContext.WriteLine($"{height}: first enemy on screen {quiet:0.00}s after the tutorial");
+            Assert.AreEqual(StageContent.LeadIn, quiet, 0.2f);
+            Assert.AreEqual(3, _game.Hp);
+
+            // A moment later the enemy is well inside the screen.
+            for (int i = 0; i < 45; i++)
+                yield return null;
+            yield return Screenshots.Capture(_camera, $"stage1_first_enemy_{width}x{height}", width, height);
+        }
+
+        bool AnyEnemyOnScreen(Arena arena)
+        {
+            var center = _game.Hero.transform.position;
+            return _game.Enemies.Any(e =>
+            {
+                var p = e.transform.position - center;
+                return Mathf.Abs(p.x) <= arena.halfWidth + e.Radius && Mathf.Abs(p.y) <= arena.halfHeight + e.Radius;
+            });
         }
 
         [UnityTest]
