@@ -277,7 +277,8 @@ namespace MarkSlash.Tests
 
         // Renders every camera into an offscreen target of the given size, as if the
         // window had that size, and writes a PNG.
-        public static IEnumerator Capture(Camera main, string name, int width, int height, System.Action<Rect> onRendered = null)
+        public static IEnumerator Capture(Camera main, string name, int width, int height, System.Action<Rect> onRendered = null,
+            System.Action<Texture2D> onPixels = null)
         {
             var rt = new RenderTexture(width, height, 24);
             var cameras = Object.FindObjectsByType<Camera>(FindObjectsInactive.Exclude);
@@ -299,6 +300,7 @@ namespace MarkSlash.Tests
             tex.Apply();
             RenderTexture.active = previous;
             File.WriteAllBytes(Path.Combine(Directory, name + ".png"), tex.EncodeToPNG());
+            onPixels?.Invoke(tex);
             Object.Destroy(tex);
 
             foreach (var c in cameras)

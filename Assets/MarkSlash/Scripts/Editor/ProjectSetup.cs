@@ -470,11 +470,11 @@ namespace MarkSlash.Editor
             var center = new Vector2(0.5f, 0.5f);
             var buttonSize = new Vector2(300f, 80f);
 
-            var gameOver = CreatePanel(area, resources, "Game Over Panel", "GAME OVER", 80f);
+            var gameOver = CreatePanel(area, resources, "Game Over Panel", "GAME OVER", 80f, -160f);
             var retryButton = CreateButton(gameOver.transform, resources, "Retry Button", "Retry", center, new Vector2(0f, -60f), buttonSize);
             var gameOverStagesButton = CreateButton(gameOver.transform, resources, "Stages Button", "Stage Select", center, new Vector2(0f, -160f), buttonSize);
 
-            var clear = CreatePanel(area, resources, "Clear Panel", "STAGE CLEAR", 320f);
+            var clear = CreatePanel(area, resources, "Clear Panel", "STAGE CLEAR", 320f, -300f);
             var clearStars = CreateStars(clear.transform, resources, "Stars", new Vector2(0f, 200f), 80f, 100f);
             var clearScore = CreateText(clear.transform, resources, "Score", "Score 0", 44, TextAnchor.MiddleCenter, center, new Vector2(0f, 100f), new Vector2(600f, 60f));
             var clearBest = CreateText(clear.transform, resources, "Best", "Best 0", 32, TextAnchor.MiddleCenter, center, new Vector2(0f, 45f), new Vector2(600f, 50f));
@@ -483,7 +483,7 @@ namespace MarkSlash.Editor
             var clearRetryButton = CreateButton(clear.transform, resources, "Retry Button", "Retry", center, new Vector2(0f, -200f), buttonSize);
             var clearStagesButton = CreateButton(clear.transform, resources, "Stages Button", "Stage Select", center, new Vector2(0f, -300f), buttonSize);
 
-            var pause = CreatePanel(area, resources, "Pause Panel", "PAUSED", 80f);
+            var pause = CreatePanel(area, resources, "Pause Panel", "PAUSED", 80f, -260f);
             var resumeButton = CreateButton(pause.transform, resources, "Resume Button", "Resume", center, new Vector2(0f, -60f), buttonSize);
             var pauseRetryButton = CreateButton(pause.transform, resources, "Retry Button", "Retry", center, new Vector2(0f, -160f), buttonSize);
             var pauseStagesButton = CreateButton(pause.transform, resources, "Stages Button", "Stage Select", center, new Vector2(0f, -260f), buttonSize);
@@ -629,7 +629,14 @@ namespace MarkSlash.Editor
             labelRect.offsetMin = Vector2.zero;
             labelRect.offsetMax = Vector2.zero;
             var stars = CreateStars(button.transform, resources, "Stars", new Vector2(0f, -45f), 32f, 40f);
+            var locked = new GameObject("Locked Mark", typeof(RectTransform), typeof(Image));
+            locked.transform.SetParent(button.transform, false);
+            Place((RectTransform)locked.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -45f), new Vector2(40f, 40f));
+            var lockedImage = locked.GetComponent<Image>();
+            lockedImage.raycastTarget = false;
+            lockedImage.enabled = false;
             var cell = button.gameObject.AddComponent<StageButton>();
+            SetField(cell, "lockedMark", lockedImage);
             SetField(cell, "button", button);
             SetField(cell, "label", label);
             SetField(cell, "stars", stars);
@@ -682,13 +689,29 @@ namespace MarkSlash.Editor
             SetField(target.gameObject.AddComponent<ThemedImage>(), "slot", (int)slot);
         }
 
-        static GameObject CreatePanel(Transform parent, DefaultControls.Resources resources, string name, string title, float titleY)
+        // A dimmed full-screen backdrop that hides the game, with an opaque card behind the contents.
+        static GameObject CreatePanel(Transform parent, DefaultControls.Resources resources, string name, string title, float titleY, float lastButtonY)
         {
             var panel = DefaultControls.CreatePanel(resources);
             panel.name = name;
             panel.transform.SetParent(parent, false);
-            Stretch((RectTransform)panel.transform);
-            SetField(panel.AddComponent<ThemedImage>(), "slot", (int)ThemeSlot.Panel);
+            var dimRect = (RectTransform)panel.transform;
+            Stretch(dimRect);
+            dimRect.anchorMin = new Vector2(-1f, -1f);
+            dimRect.anchorMax = new Vector2(2f, 2f);
+            var dim = panel.GetComponent<Image>();
+            dim.sprite = null;
+            dim.color = new Color(0f, 0f, 0f, 0.6f);
+
+            var card = new GameObject("Card", typeof(RectTransform), typeof(Image));
+            card.transform.SetParent(panel.transform, false);
+            float top = titleY + 80f;
+            float bottom = lastButtonY - 70f;
+            Place((RectTransform)card.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, (top + bottom) * 0.5f), new Vector2(460f, top - bottom));
+            var cardImage = card.GetComponent<Image>();
+            cardImage.sprite = resources.background;
+            cardImage.type = Image.Type.Sliced;
+            SetField(card.AddComponent<ThemedImage>(), "slot", (int)ThemeSlot.Panel);
             CreateText(panel.transform, resources, "Title", title, 56, TextAnchor.MiddleCenter,
                 new Vector2(0.5f, 0.5f), new Vector2(0f, titleY), new Vector2(600f, 100f));
             panel.SetActive(false);

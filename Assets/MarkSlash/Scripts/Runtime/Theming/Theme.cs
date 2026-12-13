@@ -17,6 +17,7 @@ namespace MarkSlash.Theming
         SliderBackground,
         SliderFill,
         SliderHandle,
+        StageLocked,
     }
 
     // All replaceable sprites in one place. An empty slot keeps the placeholder look.
@@ -40,6 +41,8 @@ namespace MarkSlash.Theming
         [SerializeField] Sprite sliderBackground;
         [SerializeField] Sprite sliderFill;
         [SerializeField] Sprite sliderHandle;
+        [Tooltip("Drawn over stage buttons that are not unlocked yet.")]
+        [SerializeField] Sprite stageLocked;
 
         public SymbolArt SymbolArt
         {
@@ -63,6 +66,7 @@ namespace MarkSlash.Theming
                 case ThemeSlot.SliderBackground: return sliderBackground;
                 case ThemeSlot.SliderFill: return sliderFill;
                 case ThemeSlot.SliderHandle: return sliderHandle;
+                case ThemeSlot.StageLocked: return stageLocked;
                 default: return null;
             }
         }
@@ -83,6 +87,7 @@ namespace MarkSlash.Theming
                 case ThemeSlot.SliderBackground: sliderBackground = sprite; break;
                 case ThemeSlot.SliderFill: sliderFill = sprite; break;
                 case ThemeSlot.SliderHandle: sliderHandle = sprite; break;
+                case ThemeSlot.StageLocked: stageLocked = sprite; break;
             }
         }
     }

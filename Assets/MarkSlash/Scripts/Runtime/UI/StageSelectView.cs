@@ -87,8 +87,7 @@ namespace MarkSlash.UI
 
         static void SetInteractable(Button button, bool value)
         {
-            if (button != null)
-                button.interactable = value;
+            Interactable.Set(button, value);
         }
 
         public StageButton CellFor(int stage)
