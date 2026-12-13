@@ -1,0 +1,98 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: de48c2df13cc643a89a0183a28214bb8, type: 3}
+  m_Name: Stage033
+  m_EditorClassIdentifier: MarkSlash.Runtime::MarkSlash.Stages.StageData
+  handTuned: 0
+  generatedFingerprint: 61af231c9b054bbf
+  spawns:
+  - time: 0.5
+    symbols: 0400000001000000
+    angle: 310.3
+    speed: 0.92
+  - time: 3.9
+    symbols: 0200000003000000
+    angle: 130.3
+    speed: 0.92
+  - time: 7.72
+    symbols: 0200000001000000
+    angle: 74.3
+    speed: 0.69
+  - time: 9.26
+    symbols: 02000000
+    angle: 244.6
+    speed: 1.08
+  - time: 13.41
+    symbols: 06000000
+    angle: 30.5
+    speed: 1.42
+  - time: 17.59
+    symbols: 07000000
+    angle: 120.6
+    speed: 1.14
+  - time: 18.88
+    symbols: 03000000
+    angle: 296.7
+    speed: 1.09
+  - time: 22.79
+    symbols: 00000000
+    angle: 351.7
+    speed: 1.38
+  - time: 24.07
+    symbols: 03000000
+    angle: 251.6
+    speed: 1.01
+  - time: 24.32
+    symbols: 05000000
+    angle: 168.6
+    speed: 1.28
+  - time: 25.51
+    symbols: 03000000
+    angle: 90.5
+    speed: 0.95
+  - time: 29.03
+    symbols: 0700000002000000
+    angle: 318.9
+    speed: 1.1
+  - time: 35.42
+    symbols: 0100000000000000
+    angle: 206.3
+    speed: 1.38
+  - time: 38.18
+    symbols: 0400000002000000
+    angle: 147.3
+    speed: 1.27
+  - time: 42.17
+    symbols: 04000000
+    angle: 60.5
+    speed: 1.13
+  - time: 44.55
+    symbols: 02000000
+    angle: 300.3
+    speed: 1.14
+  - time: 48.39
+    symbols: 00000000
+    angle: 343.4
+    speed: 1.5
+  - time: 50.57
+    symbols: 06000000
+    angle: 162
+    speed: 1.43
+  boss:
+    enabled: 0
+    appearTime: 0
+    angle: 0
+    symbols: 
+    speed: 0.4
+    knockback: 1
+    summons: []
+    summonCycle: 6

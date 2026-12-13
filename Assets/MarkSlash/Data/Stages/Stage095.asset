@@ -1,0 +1,142 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: de48c2df13cc643a89a0183a28214bb8, type: 3}
+  m_Name: Stage095
+  m_EditorClassIdentifier: MarkSlash.Runtime::MarkSlash.Stages.StageData
+  handTuned: 0
+  generatedFingerprint: eb526e6917248f1f
+  spawns:
+  - time: 0.5
+    symbols: 02000000
+    angle: 287.9
+    speed: 1.29
+  - time: 1.12
+    symbols: 06000000
+    angle: 225.6
+    speed: 1.7
+  - time: 3.02
+    symbols: 02000000
+    angle: 55.6
+    speed: 1.53
+  - time: 5.36
+    symbols: 0000000002000000
+    angle: 12.9
+    speed: 1.74
+  - time: 8.68
+    symbols: 03000000
+    angle: 211.3
+    speed: 2
+  - time: 8.69
+    symbols: 0000000005000000
+    angle: 143.8
+    speed: 1.6
+  - time: 10.65
+    symbols: 01000000
+    angle: 98.3
+    speed: 1.22
+  - time: 10.68
+    symbols: 03000000
+    angle: 301.4
+    speed: 1.47
+  - time: 13.58
+    symbols: 0700000001000000
+    angle: 218.3
+    speed: 1.52
+  - time: 13.7
+    symbols: 0300000005000000
+    angle: 271.7
+    speed: 0.85
+  - time: 16.67
+    symbols: 01000000
+    angle: 338.3
+    speed: 1.65
+  - time: 18.44
+    symbols: 02000000
+    angle: 147.8
+    speed: 1.71
+  - time: 20.03
+    symbols: 05000000
+    angle: 78.7
+    speed: 1.24
+  - time: 24.37
+    symbols: 00000000
+    angle: 210.1
+    speed: 1.86
+  - time: 25.72
+    symbols: 01000000
+    angle: 89.5
+    speed: 1.21
+  - time: 25.88
+    symbols: 01000000
+    angle: 313.7
+    speed: 1.79
+  - time: 27.13
+    symbols: 02000000
+    angle: 358.9
+    speed: 1.78
+  - time: 30.33
+    symbols: 01000000
+    angle: 208.1
+    speed: 1.95
+  - time: 31.64
+    symbols: 05000000
+    angle: 164.9
+    speed: 1.96
+  - time: 32.84
+    symbols: 03000000
+    angle: 324.9
+    speed: 1.93
+  - time: 33.64
+    symbols: 0400000001000000
+    angle: 23
+    speed: 1.74
+  - time: 34.56
+    symbols: 02000000
+    angle: 282.2
+    speed: 1.24
+  - time: 36.44
+    symbols: 0300000002000000
+    angle: 226.2
+    speed: 1.27
+  - time: 37.79
+    symbols: 030000000200000007000000
+    angle: 99.3
+    speed: 0.67
+  - time: 38.2
+    symbols: 0700000004000000
+    angle: 282.2
+    speed: 0.88
+  - time: 41.26
+    symbols: 04000000
+    angle: 46.2
+    speed: 1.77
+  - time: 42.5
+    symbols: 03000000
+    angle: 354.6
+    speed: 1.7
+  - time: 48.33
+    symbols: 0700000006000000
+    angle: 236.2
+    speed: 1.07
+  - time: 54.48
+    symbols: 02000000
+    angle: 48.6
+    speed: 1.72
+  boss:
+    enabled: 0
+    appearTime: 0
+    angle: 0
+    symbols: 
+    speed: 0.4
+    knockback: 1
+    summons: []
+    summonCycle: 6

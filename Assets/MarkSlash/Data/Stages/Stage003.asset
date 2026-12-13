@@ -12,84 +12,43 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: de48c2df13cc643a89a0183a28214bb8, type: 3}
   m_Name: Stage003
   m_EditorClassIdentifier: MarkSlash.Runtime::MarkSlash.Stages.StageData
+  handTuned: 0
+  generatedFingerprint: cee6c05f45bbaa9c
   spawns:
-  - time: 1
-    symbol: 4
+  - time: 0.5
+    symbols: 01000000
+    angle: 112.9
+    speed: 0.72
+  - time: 1.14
+    symbols: 01000000
+    angle: 225.7
+    speed: 0.96
+  - time: 7.52
+    symbols: 00000000
+    angle: 20.6
+    speed: 1.01
+  - time: 7.72
+    symbols: 01000000
+    angle: 301.2
+    speed: 0.79
+  - time: 13.95
+    symbols: 01000000
+    angle: 212
+    speed: 1.01
+  - time: 14.39
+    symbols: 00000000
+    angle: 81.5
+    speed: 0.66
+  - time: 16.82
+    symbols: 00000000
+    angle: 172
+    speed: 1.02
+  boss:
+    enabled: 0
+    appearTime: 0
     angle: 0
-    speed: 1.45
-  - time: 2.3
-    symbol: 2
-    angle: 157.5
-    speed: 1.45
-  - time: 3.6
-    symbol: 5
-    angle: 315
-    speed: 1.45
-  - time: 4.8999996
-    symbol: 0
-    angle: 112.5
-    speed: 1.45
-  - time: 4.8999996
-    symbol: 5
-    angle: 292.5
-    speed: 1.45
-  - time: 6.2
-    symbol: 4
-    angle: 270
-    speed: 1.45
-  - time: 7.5
-    symbol: 3
-    angle: 67.5
-    speed: 1.45
-  - time: 8.8
-    symbol: 5
-    angle: 225
-    speed: 1.45
-  - time: 10.1
-    symbol: 5
-    angle: 202.5
-    speed: 1.45
-  - time: 10.1
-    symbol: 1
-    angle: 22.5
-    speed: 1.45
-  - time: 11.400001
-    symbol: 4
-    angle: 180
-    speed: 1.45
-  - time: 12.700001
-    symbol: 2
-    angle: 337.5
-    speed: 1.45
-  - time: 14.000001
-    symbol: 5
-    angle: 135
-    speed: 1.45
-  - time: 15.300001
-    symbol: 0
-    angle: 292.5
-    speed: 1.45
-  - time: 15.300001
-    symbol: 5
-    angle: 112.5
-    speed: 1.45
-  - time: 16.6
-    symbol: 4
-    angle: 90
-    speed: 1.45
-  - time: 17.9
-    symbol: 3
-    angle: 247.5
-    speed: 1.45
-  - time: 19.199999
-    symbol: 5
-    angle: 45
-    speed: 1.45
-  - time: 20.499998
-    symbol: 1
-    angle: 202.5
-    speed: 1.45
-  - time: 20.499998
-    symbol: 5
-    angle: 22.5
-    speed: 1.45
+    symbols: 
+    speed: 0.4
+    knockback: 1
+    summons: []
+    summonCycle: 6

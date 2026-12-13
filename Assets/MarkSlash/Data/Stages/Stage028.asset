@@ -1,0 +1,98 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: de48c2df13cc643a89a0183a28214bb8, type: 3}
+  m_Name: Stage028
+  m_EditorClassIdentifier: MarkSlash.Runtime::MarkSlash.Stages.StageData
+  handTuned: 0
+  generatedFingerprint: 33c3aa795ebdb6b0
+  spawns:
+  - time: 0.5
+    symbols: 0200000005000000
+    angle: 104.8
+    speed: 0.67
+  - time: 2.09
+    symbols: 02000000
+    angle: 341.2
+    speed: 1.32
+  - time: 4.07
+    symbols: 0500000007000000
+    angle: 161.2
+    speed: 1.36
+  - time: 11.61
+    symbols: 04000000
+    angle: 295.2
+    speed: 1.05
+  - time: 11.61
+    symbols: 04000000
+    angle: 115.2
+    speed: 1.05
+  - time: 11.71
+    symbols: 01000000
+    angle: 22
+    speed: 1.36
+  - time: 13.93
+    symbols: 0600000004000000
+    angle: 87.7
+    speed: 0.64
+  - time: 15.39
+    symbols: 04000000
+    angle: 227.3
+    speed: 1.24
+  - time: 17.58
+    symbols: 07000000
+    angle: 43.4
+    speed: 1.24
+  - time: 19.26
+    symbols: 03000000
+    angle: 332.9
+    speed: 1.23
+  - time: 26
+    symbols: 00000000
+    angle: 221
+    speed: 1.31
+  - time: 27.81
+    symbols: 00000000
+    angle: 131.5
+    speed: 1.32
+  - time: 29.25
+    symbols: 00000000
+    angle: 68.8
+    speed: 1.01
+  - time: 30.03
+    symbols: 01000000
+    angle: 319.1
+    speed: 1.35
+  - time: 33.05
+    symbols: 0300000002000000
+    angle: 5.1
+    speed: 1.2
+  - time: 37.27
+    symbols: 03000000
+    angle: 139.5
+    speed: 1.31
+  - time: 38.14
+    symbols: 00000000
+    angle: 91.7
+    speed: 0.93
+  - time: 39.19
+    symbols: 04000000
+    angle: 231.5
+    speed: 1.25
+  boss:
+    enabled: 0
+    appearTime: 0
+    angle: 0
+    symbols: 
+    speed: 0.4
+    knockback: 1
+    summons: []
+    summonCycle: 6

@@ -1,0 +1,102 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: de48c2df13cc643a89a0183a28214bb8, type: 3}
+  m_Name: Stage042
+  m_EditorClassIdentifier: MarkSlash.Runtime::MarkSlash.Stages.StageData
+  handTuned: 0
+  generatedFingerprint: ff64039859e9d477
+  spawns:
+  - time: 0.5
+    symbols: 02000000
+    angle: 148.5
+    speed: 1.35
+  - time: 2.76
+    symbols: 0300000001000000
+    angle: 136.9
+    speed: 1.11
+  - time: 2.89
+    symbols: 02000000
+    angle: 316.9
+    speed: 1.37
+  - time: 7.21
+    symbols: 0600000007000000
+    angle: 76.5
+    speed: 0.72
+  - time: 8.6
+    symbols: 0200000000000000
+    angle: 33.5
+    speed: 1.42
+  - time: 9.86
+    symbols: 03000000
+    angle: 256.5
+    speed: 1.03
+  - time: 14.77
+    symbols: 060000000100000004000000
+    angle: 93.2
+    speed: 0.54
+  - time: 18.33
+    symbols: 02000000
+    angle: 175.6
+    speed: 1.41
+  - time: 20.43
+    symbols: 0500000007000000
+    angle: 318.7
+    speed: 1.15
+  - time: 20.5
+    symbols: 03000000
+    angle: 20.8
+    speed: 1.42
+  - time: 28.27
+    symbols: 06000000
+    angle: 273.2
+    speed: 1
+  - time: 33.11
+    symbols: 030000000400000002000000
+    angle: 193.9
+    speed: 1.1
+  - time: 33.33
+    symbols: 00000000
+    angle: 13.9
+    speed: 1.37
+  - time: 39.58
+    symbols: 02000000
+    angle: 99.6
+    speed: 1.02
+  - time: 44.93
+    symbols: 01000000
+    angle: 318.8
+    speed: 1.57
+  - time: 44.97
+    symbols: 01000000
+    angle: 138.8
+    speed: 1.58
+  - time: 44.99
+    symbols: 060000000200000006000000
+    angle: 205
+    speed: 1.19
+  - time: 50.82
+    symbols: 07000000
+    angle: 7
+    speed: 1.35
+  - time: 52.07
+    symbols: 04000000
+    angle: 299.7
+    speed: 1.19
+  boss:
+    enabled: 0
+    appearTime: 0
+    angle: 0
+    symbols: 
+    speed: 0.4
+    knockback: 1
+    summons: []
+    summonCycle: 6

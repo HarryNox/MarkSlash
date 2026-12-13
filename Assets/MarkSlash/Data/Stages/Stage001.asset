@@ -12,44 +12,35 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: de48c2df13cc643a89a0183a28214bb8, type: 3}
   m_Name: Stage001
   m_EditorClassIdentifier: MarkSlash.Runtime::MarkSlash.Stages.StageData
+  handTuned: 0
+  generatedFingerprint: c2e178c64bb902f8
   spawns:
-  - time: 1
-    symbol: 0
+  - time: 0.5
+    symbols: 00000000
+    angle: 80
+    speed: 0.63
+  - time: 5.75
+    symbols: 00000000
+    angle: 240.2
+    speed: 0.74
+  - time: 11.52
+    symbols: 00000000
+    angle: 179
+    speed: 0.93
+  - time: 14.6
+    symbols: 00000000
+    angle: 33.1
+    speed: 0.87
+  - time: 15.92
+    symbols: 00000000
+    angle: 302.3
+    speed: 0.77
+  boss:
+    enabled: 0
+    appearTime: 0
     angle: 0
-    speed: 1.2
-  - time: 2.8
-    symbol: 1
-    angle: 135
-    speed: 1.2
-  - time: 4.6
-    symbol: 0
-    angle: 270
-    speed: 1.2
-  - time: 6.3999996
-    symbol: 1
-    angle: 45
-    speed: 1.2
-  - time: 8.2
-    symbol: 0
-    angle: 180
-    speed: 1.2
-  - time: 10
-    symbol: 1
-    angle: 315
-    speed: 1.2
-  - time: 11.799999
-    symbol: 0
-    angle: 90
-    speed: 1.2
-  - time: 13.599999
-    symbol: 1
-    angle: 225
-    speed: 1.2
-  - time: 15.4
-    symbol: 0
-    angle: 0
-    speed: 1.2
-  - time: 17.199999
-    symbol: 1
-    angle: 135
-    speed: 1.2
+    symbols: 
+    speed: 0.4
+    knockback: 1
+    summons: []
+    summonCycle: 6

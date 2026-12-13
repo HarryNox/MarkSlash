@@ -1,0 +1,74 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: de48c2df13cc643a89a0183a28214bb8, type: 3}
+  m_Name: Stage012
+  m_EditorClassIdentifier: MarkSlash.Runtime::MarkSlash.Stages.StageData
+  handTuned: 0
+  generatedFingerprint: e8f7d03158b5150a
+  spawns:
+  - time: 0.5
+    symbols: 00000000
+    angle: 326.4
+    speed: 1.15
+  - time: 1.46
+    symbols: 01000000
+    angle: 78
+    speed: 0.83
+  - time: 2.07
+    symbols: 02000000
+    angle: 148
+    speed: 1.09
+  - time: 6.27
+    symbols: 04000000
+    angle: 212.7
+    speed: 1.07
+  - time: 8.84
+    symbols: 04000000
+    angle: 323.7
+    speed: 1.03
+  - time: 8.84
+    symbols: 04000000
+    angle: 143.7
+    speed: 1.03
+  - time: 8.95
+    symbols: 04000000
+    angle: 75.3
+    speed: 0.84
+  - time: 10.56
+    symbols: 01000000
+    angle: 266
+    speed: 0.81
+  - time: 17.5
+    symbols: 01000000
+    angle: 344
+    speed: 1.19
+  - time: 19.78
+    symbols: 04000000
+    angle: 197.9
+    speed: 1.15
+  - time: 20.22
+    symbols: 04000000
+    angle: 17.9
+    speed: 1.21
+  - time: 22.57
+    symbols: 01000000
+    angle: 135.3
+    speed: 1.14
+  boss:
+    enabled: 0
+    appearTime: 0
+    angle: 0
+    symbols: 
+    speed: 0.4
+    knockback: 1
+    summons: []
+    summonCycle: 6

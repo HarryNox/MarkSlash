@@ -1,0 +1,106 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: de48c2df13cc643a89a0183a28214bb8, type: 3}
+  m_Name: Stage037
+  m_EditorClassIdentifier: MarkSlash.Runtime::MarkSlash.Stages.StageData
+  handTuned: 0
+  generatedFingerprint: 06849b5c65b66e17
+  spawns:
+  - time: 0.5
+    symbols: 0300000002000000
+    angle: 72.9
+    speed: 0.72
+  - time: 3.1
+    symbols: 04000000
+    angle: 252.9
+    speed: 1.03
+  - time: 3.97
+    symbols: 04000000
+    angle: 15.6
+    speed: 1.39
+  - time: 10.91
+    symbols: 05000000
+    angle: 323.6
+    speed: 1.44
+  - time: 12.02
+    symbols: 00000000
+    angle: 174
+    speed: 1.33
+  - time: 12.75
+    symbols: 02000000
+    angle: 118.2
+    speed: 1.14
+  - time: 15.24
+    symbols: 00000000
+    angle: 235.5
+    speed: 1.23
+  - time: 15.24
+    symbols: 00000000
+    angle: 55.5
+    speed: 1.23
+  - time: 15.37
+    symbols: 00000000
+    angle: 275.7
+    speed: 0.98
+  - time: 15.37
+    symbols: 00000000
+    angle: 95.7
+    speed: 0.98
+  - time: 21.04
+    symbols: 07000000
+    angle: 224.9
+    speed: 1.47
+  - time: 22.3
+    symbols: 0000000004000000
+    angle: 13.2
+    speed: 1.39
+  - time: 24.58
+    symbols: 0500000002000000
+    angle: 137.5
+    speed: 1.09
+  - time: 27.16
+    symbols: 04000000
+    angle: 75.4
+    speed: 1.01
+  - time: 30.46
+    symbols: 06000000
+    angle: 278.8
+    speed: 0.98
+  - time: 31.7
+    symbols: 06000000
+    angle: 221.6
+    speed: 1.36
+  - time: 34.95
+    symbols: 0100000000000000
+    angle: 165.5
+    speed: 1.32
+  - time: 38.71
+    symbols: 07000000
+    angle: 107.7
+    speed: 1.03
+  - time: 39.82
+    symbols: 01000000
+    angle: 11.6
+    speed: 1.54
+  - time: 42.93
+    symbols: 04000000
+    angle: 219.9
+    speed: 1.39
+  boss:
+    enabled: 0
+    appearTime: 0
+    angle: 0
+    symbols: 
+    speed: 0.4
+    knockback: 1
+    summons: []
+    summonCycle: 6

@@ -1,0 +1,98 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: de48c2df13cc643a89a0183a28214bb8, type: 3}
+  m_Name: Stage027
+  m_EditorClassIdentifier: MarkSlash.Runtime::MarkSlash.Stages.StageData
+  handTuned: 0
+  generatedFingerprint: c2cc80ceca00e43f
+  spawns:
+  - time: 0.5
+    symbols: 0000000002000000
+    angle: 277.3
+    speed: 0.65
+  - time: 8.75
+    symbols: 0700000001000000
+    angle: 90
+    speed: 0.64
+  - time: 13.54
+    symbols: 03000000
+    angle: 358.4
+    speed: 1.42
+  - time: 14.7
+    symbols: 07000000
+    angle: 138.4
+    speed: 1.31
+  - time: 17.12
+    symbols: 03000000
+    angle: 270
+    speed: 0.92
+  - time: 22.06
+    symbols: 05000000
+    angle: 189.6
+    speed: 1.25
+  - time: 23.82
+    symbols: 00000000
+    angle: 25.8
+    speed: 1.18
+  - time: 26.22
+    symbols: 00000000
+    angle: 252.6
+    speed: 0.98
+  - time: 26.5
+    symbols: 00000000
+    angle: 127.3
+    speed: 1.22
+  - time: 30.95
+    symbols: 0200000000000000
+    angle: 197.9
+    speed: 1.35
+  - time: 33.42
+    symbols: 02000000
+    angle: 298.2
+    speed: 1.08
+  - time: 36.26
+    symbols: 03000000
+    angle: 127.5
+    speed: 1.22
+  - time: 38.94
+    symbols: 0400000007000000
+    angle: 340.8
+    speed: 1.36
+  - time: 39.76
+    symbols: 03000000
+    angle: 84.7
+    speed: 0.92
+  - time: 43.95
+    symbols: 04000000
+    angle: 278.3
+    speed: 0.93
+  - time: 43.95
+    symbols: 04000000
+    angle: 98.3
+    speed: 0.93
+  - time: 44.4
+    symbols: 03000000
+    angle: 33
+    speed: 1.24
+  - time: 48.61
+    symbols: 01000000
+    angle: 212.5
+    speed: 1.24
+  boss:
+    enabled: 0
+    appearTime: 0
+    angle: 0
+    symbols: 
+    speed: 0.4
+    knockback: 1
+    summons: []
+    summonCycle: 6
