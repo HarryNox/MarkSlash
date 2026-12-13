@@ -113,5 +113,48 @@ namespace MarkSlash.Tests
             Assert.AreEqual(SymbolId.V, stage.Spawns[0].FirstSymbol);
             Assert.AreEqual(3f, stage.Duration);
         }
+
+        [Test]
+        public void PreparedStageMatchesOneBuiltOnTheSpot()
+        {
+            var settings = ScriptableObject.CreateInstance<DifficultySettings>();
+            _created.Add(settings);
+            var db = ScriptableObject.CreateInstance<StageDatabase>();
+            _created.Add(db);
+            db.SetStages(new[] { Stage(SymbolId.Horizontal) });
+            db.SetEndless(settings);
+
+            string expected = StageGenerator.Generate(settings.Evaluate(1000)).Fingerprint();
+            db.Prepare(1000);
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            while (!db.IsReady(1000) && watch.Elapsed.TotalSeconds < 30)
+                System.Threading.Thread.Sleep(5);
+            Assert.IsTrue(db.IsReady(1000));
+            watch.Restart();
+            var stage = db.Get(1000);
+            TestContext.WriteLine($"Get after Prepare: {watch.Elapsed.TotalMilliseconds:0.0} ms");
+            Assert.AreEqual(expected, stage.ToContent().Fingerprint());
+            Assert.Less(watch.Elapsed.TotalMilliseconds, 50, "a prepared stage is only handed over");
+
+            Assert.IsFalse(db.IsReady(1001));
+            db.Prepare(1);
+            Assert.IsTrue(db.IsReady(1), "listed stages need no preparing");
+            db.ClearGenerated();
+        }
+
+        [Test]
+        public void NewSymbolsAreWorkedOutOncePerStage()
+        {
+            var db = ScriptableObject.CreateInstance<StageDatabase>();
+            _created.Add(db);
+            db.SetStages(new[] { Stage(SymbolId.Horizontal), Stage(SymbolId.Horizontal, SymbolId.V) });
+            var first = db.NewSymbolsIn(2);
+            CollectionAssert.AreEqual(new[] { SymbolId.V }, first);
+            first.Clear();
+            CollectionAssert.AreEqual(new[] { SymbolId.V }, db.NewSymbolsIn(2), "callers get their own copy");
+
+            db.SetStages(new[] { Stage(SymbolId.Horizontal), Stage(SymbolId.Circle) });
+            CollectionAssert.AreEqual(new[] { SymbolId.Circle }, db.NewSymbolsIn(2), "new stages start a new cache");
+        }
     }
 }

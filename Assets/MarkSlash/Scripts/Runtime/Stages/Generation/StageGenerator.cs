@@ -9,6 +9,8 @@ namespace MarkSlash.Stages
         const int IntroSolos = 3;
         const int ReseedAttempts = 4;
         const int MaxAttempts = 40;
+        const int WideningAttempts = 16;
+        const float WideningFactor = 1.25f;
         const float SharedSymbolChance = 0.35f;
         const float RecentWeight = 2.5f;
         const float BossPreWaveShare = 0.4f;
@@ -23,12 +25,19 @@ namespace MarkSlash.Stages
 
         // Builds a stage and checks it against the generator's target player and every faster
         // player down to FastestChecked. If any of them would take damage, the stage is rebuilt
-        // with another seed, then with wider spacing.
+        // with another seed, then with wider spacing. Only a stage that passed is ever returned.
+        // The reference player must also clear it on a 20:9 screen.
         public static StageContent Generate(DifficultyParams p) => Generate(p, Arena.Reference, PlayerModel.GeneratorTarget, out _);
 
         public static bool IsFair(StageContent content, Arena arena, PlayerModel target)
         {
             if (!StageSimulator.Simulate(content, target, arena).Flawless)
+                return false;
+            // On a tall screen enemies show up earlier, which can change the order a player
+            // takes them in; the stage must still be clean there.
+            var tall = arena;
+            tall.halfHeight = MathF.Max(arena.halfHeight, arena.halfWidth * 20f / 9f);
+            if (!StageSimulator.Simulate(content.FitTo(arena, tall), PlayerModel.Reference, tall).Flawless)
                 return false;
             for (float stroke = FastestChecked; stroke < target.strokeTime; stroke += 0.1f)
             {
@@ -40,22 +49,39 @@ namespace MarkSlash.Stages
 
         public static StageContent Generate(DifficultyParams p, Arena arena, PlayerModel target, out int attempts)
         {
-            StageContent content = null;
             for (int attempt = 0; attempt < MaxAttempts; attempt++)
             {
-                float stretch = 1f + 0.08f * Math.Max(0, attempt - ReseedAttempts + 1);
-                content = Build(p, StageRandom.ForStage(p.stage, attempt), stretch, arena, target);
-                if (IsFair(content, arena, target))
+                if (TryBuild(p, attempt, Stretch(attempt), false, arena, target, out var content))
                 {
                     attempts = attempt + 1;
                     return content;
                 }
             }
-            attempts = MaxAttempts;
-            return content;
+
+            // Still unfair: keep widening the spacing, then send the enemies one at a time.
+            float stretch = Stretch(MaxAttempts - 1);
+            for (int widen = 0; widen < WideningAttempts; widen++)
+            {
+                stretch *= WideningFactor;
+                bool solo = widen >= WideningAttempts / 2;
+                if (TryBuild(p, MaxAttempts + widen, stretch, solo, arena, target, out var content))
+                {
+                    attempts = MaxAttempts + widen + 1;
+                    return content;
+                }
+            }
+            throw new InvalidOperationException($"No fair layout found for stage {p.stage}");
         }
 
-        public static StageContent Build(DifficultyParams p, StageRandom rng, float stretch, Arena arena, PlayerModel target)
+        static float Stretch(int attempt) => 1f + 0.08f * Math.Max(0, attempt - ReseedAttempts + 1);
+
+        static bool TryBuild(DifficultyParams p, int attempt, float stretch, bool solo, Arena arena, PlayerModel target, out StageContent content)
+        {
+            content = Build(p, StageRandom.ForStage(p.stage, attempt), stretch, arena, target, solo);
+            return IsFair(content, arena, target);
+        }
+
+        public static StageContent Build(DifficultyParams p, StageRandom rng, float stretch, Arena arena, PlayerModel target, bool solo = false)
         {
             var spawns = new List<SpawnEntry>();
             int total = p.boss ? Math.Max(3, (int)MathF.Round(p.enemyCount * BossPreWaveShare)) : p.enemyCount;
@@ -74,7 +100,7 @@ namespace MarkSlash.Stages
             // one stroke; other groups arrive one after another.
             while (made < total)
             {
-                int size = introLeft > 0 ? 1 : 1 + rng.Range(0, p.maxGroupSize);
+                int size = introLeft > 0 || solo ? 1 : 1 + rng.Range(0, p.maxGroupSize);
                 size = Math.Min(size, total - made);
                 bool shared = size > 1 && rng.Chance(SharedSymbolChance);
                 var sharedSymbol = PickSymbol(p, rng, null);

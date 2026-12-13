@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using UnityEngine;
 
 namespace MarkSlash.Stages
@@ -14,6 +15,8 @@ namespace MarkSlash.Stages
 
         readonly Dictionary<int, StageData> _generated = new Dictionary<int, StageData>();
         readonly List<int> _generatedOrder = new List<int>();
+        readonly Dictionary<int, Task<StageContent>> _preparing = new Dictionary<int, Task<StageContent>>();
+        readonly Dictionary<int, List<SymbolId>> _newSymbols = new Dictionary<int, List<SymbolId>>();
 
         public int Count => stages.Count;
         public DifficultySettings Endless => endless;
@@ -58,7 +61,23 @@ namespace MarkSlash.Stages
             }
             _generated.Clear();
             _generatedOrder.Clear();
+            _preparing.Clear();
+            _newSymbols.Clear();
         }
+
+        // Starts building a generated stage on a worker thread, so that entering it later does
+        // not stall the game. Call it while the player is looking at something else.
+        public void Prepare(int stageNumber)
+        {
+            if (!IsGenerated(stageNumber) || _generated.ContainsKey(stageNumber) || _preparing.ContainsKey(stageNumber))
+                return;
+            var parameters = endless.Evaluate(stageNumber);
+            _preparing[stageNumber] = Task.Run(() => StageGenerator.Generate(parameters));
+        }
+
+        public bool IsReady(int stageNumber) =>
+            !IsGenerated(stageNumber) || _generated.ContainsKey(stageNumber) ||
+            (_preparing.TryGetValue(stageNumber, out var task) && task.IsCompleted);
 
         StageData Generated(int stageNumber)
         {
@@ -68,7 +87,7 @@ namespace MarkSlash.Stages
             var stage = CreateInstance<StageData>();
             stage.name = $"Stage{stageNumber}";
             stage.hideFlags = HideFlags.DontSave;
-            stage.SetContent(StageGenerator.Generate(endless.Evaluate(stageNumber)));
+            stage.SetContent(TakePrepared(stageNumber) ?? StageGenerator.Generate(endless.Evaluate(stageNumber)));
 
             _generated[stageNumber] = stage;
             _generatedOrder.Add(stageNumber);
@@ -86,6 +105,22 @@ namespace MarkSlash.Stages
             return stage;
         }
 
+        StageContent TakePrepared(int stageNumber)
+        {
+            if (!_preparing.TryGetValue(stageNumber, out var task))
+                return null;
+            _preparing.Remove(stageNumber);
+            try
+            {
+                return task.Result;
+            }
+            catch (System.AggregateException e)
+            {
+                Debug.LogWarning($"Preparing stage {stageNumber} failed: {e.InnerException?.Message}");
+                return null;
+            }
+        }
+
         static void DestroyStage(StageData stage)
         {
             if (Application.isPlaying)
@@ -96,6 +131,16 @@ namespace MarkSlash.Stages
 
         // Symbols that appear in this stage for the first time, in the order the player meets them.
         public List<SymbolId> NewSymbolsIn(int stageNumber)
+        {
+            if (!_newSymbols.TryGetValue(stageNumber, out var symbols))
+            {
+                symbols = FindNewSymbols(stageNumber);
+                _newSymbols[stageNumber] = symbols;
+            }
+            return new List<SymbolId>(symbols);
+        }
+
+        List<SymbolId> FindNewSymbols(int stageNumber)
         {
             var result = new List<SymbolId>();
             var stage = Get(stageNumber);

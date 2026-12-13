@@ -33,6 +33,17 @@ namespace MarkSlash.Stages
             maxHp = 3,
         };
 
+        // The tallest common phone shape (20:9): same width, more height.
+        public static Arena TallReference
+        {
+            get
+            {
+                var arena = Reference;
+                arena.halfHeight = arena.halfWidth * 20f / 9f;
+                return arena;
+            }
+        }
+
         public float SpawnDistance => MathF.Sqrt(halfWidth * halfWidth + halfHeight * halfHeight) + spawnMargin;
         public float BossSpawnDistance => SpawnDistance + bossRadius;
         public float EnemyContactDistance => heroRadius + enemyRadius;

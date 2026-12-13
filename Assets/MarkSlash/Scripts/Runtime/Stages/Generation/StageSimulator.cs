@@ -71,8 +71,8 @@ namespace MarkSlash.Stages
             int spawnIndex = 0;
             Body bossBody = null;
             bool bossDefeated = false;
-            int summonIndex = 0;
-            float cycleStart = 0f;
+            SummonSchedule summons = null;
+            var due = new List<SpawnEntry>();
 
             Body target = null;
             SymbolId strokeSymbol = default;
@@ -101,24 +101,15 @@ namespace MarkSlash.Stages
                     };
                     bossBody.symbols.AddRange(boss.symbols);
                     bodies.Add(bossBody);
-                    cycleStart = boss.appearTime;
-                    summonIndex = 0;
+                    summons = new SummonSchedule(boss, boss.appearTime);
                 }
 
-                if (bossBody != null && boss.summons.Count > 0)
+                if (bossBody != null)
                 {
-                    while (cycleStart + boss.summons[summonIndex].time <= t)
-                    {
-                        var summon = boss.summons[summonIndex];
-                        summon.time = t;
+                    due.Clear();
+                    summons.TakeDue(t, due);
+                    foreach (var summon in due)
                         AddEnemy(bodies, summon, arena);
-                        summonIndex++;
-                        if (summonIndex >= boss.summons.Count)
-                        {
-                            summonIndex = 0;
-                            cycleStart += boss.summonCycle;
-                        }
-                    }
                 }
 
                 foreach (var b in bodies)

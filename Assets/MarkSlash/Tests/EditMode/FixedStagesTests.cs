@@ -192,6 +192,69 @@ namespace MarkSlash.Tests
             CollectionAssert.IsEmpty(failures);
         }
 
+        internal static Arena TallArena => Arena.TallReference;
+
+        // On a tall screen each stage is fitted to the longer approach (as the game does) and must
+        // still be cleared without a hit by the reference player.
+        [Test]
+        public void EveryStageIsClearableOnATallScreen()
+        {
+            var tall = TallArena;
+            Assert.Greater(tall.SpawnDistance, Arena.Reference.SpawnDistance + 1.5f);
+            var report = new StringBuilder();
+            var failures = new List<string>();
+            foreach (var (n, content) in Stages())
+            {
+                var result = StageSimulator.Simulate(content.FitTo(Arena.Reference, tall), PlayerModel.Reference, tall);
+                report.AppendLine($"Stage {n,3} at 20:9: {result}");
+                if (!result.Flawless)
+                    failures.Add($"stage {n}: {result}");
+            }
+            TestContext.WriteLine(report.ToString());
+            CollectionAssert.IsEmpty(failures);
+        }
+
+        // Fitting moves every arrival by the same amount, so the spacing the stage was designed
+        // with is kept exactly; summons keep theirs relative to the boss's cycle.
+        [Test]
+        public void TallScreensKeepTheDesignedArrivals()
+        {
+            var designed = Arena.Reference;
+            var tall = TallArena;
+            foreach (var (n, content) in Stages())
+            {
+                var fitted = content.FitTo(designed, tall);
+                Assert.AreEqual(content.Spawns.Count, fitted.Spawns.Count);
+                var before = content.Spawns.Select(s => s.time + designed.SpawnDistance / s.speed).OrderBy(t => t).ToList();
+                var after = fitted.Spawns.Select(s => s.time + tall.SpawnDistance / s.speed).OrderBy(t => t).ToList();
+                Assert.GreaterOrEqual(fitted.Spawns.Min(s => s.time), 0f, $"stage {n}");
+                float lead = before.Count > 0 ? after[0] - before[0] : 0f;
+                Assert.GreaterOrEqual(lead, -1e-3f, $"stage {n}");
+                for (int i = 0; i < before.Count; i++)
+                    Assert.AreEqual(before[i] + lead, after[i], 1e-3f, $"stage {n}: arrival {i}");
+
+                if (!content.HasBoss)
+                    continue;
+                Assert.GreaterOrEqual(fitted.Boss.appearTime, 0f, $"stage {n}");
+                for (int i = 0; i < content.Boss.summons.Count; i++)
+                {
+                    var a = content.Boss.summons[i];
+                    var b = fitted.Boss.summons.First(s => s.angle == a.angle && s.speed == a.speed && s.symbols.SequenceEqual(a.symbols));
+                    Assert.GreaterOrEqual(b.time, 0f, $"stage {n}: summon {i} is due before the boss appears");
+                    float designedArrival = content.Boss.appearTime + a.time + designed.SpawnDistance / a.speed;
+                    float fittedArrival = fitted.Boss.appearTime + b.time + tall.SpawnDistance / b.speed;
+                    Assert.AreEqual(designedArrival + lead, fittedArrival, 1e-3f, $"stage {n}: summon {i}");
+                }
+            }
+        }
+
+        [Test]
+        public void TheDesignedViewNeedsNoFitting()
+        {
+            var content = _db.Get(5).ToContent();
+            Assert.AreSame(content, content.FitTo(Arena.Reference, Arena.Reference));
+        }
+
         // Independent of the simulation: every enemy is on screen long enough for its own strokes,
         // plus one stroke the player may already be drawing, at the reference speed.
         [Test]

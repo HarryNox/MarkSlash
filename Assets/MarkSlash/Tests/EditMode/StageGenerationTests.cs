@@ -70,6 +70,103 @@ namespace MarkSlash.Tests
             }
         }
 
+        // Every generated stage the game can reach is checked by the generator before it is used.
+        // The normal run checks a spread of stages; MARKSLASH_FULL_ENDLESS=1 checks 101-2000 all.
+        [Test]
+        public void GeneratedStagesFrom101To2000AreAlwaysVerified()
+        {
+            bool full = System.Environment.GetEnvironmentVariable("MARKSLASH_FULL_ENDLESS") == "1";
+            int step = full ? 1 : 19;
+            var arena = Arena.Reference;
+            var tall = FixedStagesTests.TallArena;
+            var attemptCounts = new Dictionary<int, int>();
+            var failures = new List<string>();
+            int checkedCount = 0;
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            for (int n = 101; n <= 2000; n += step)
+            {
+                var content = StageGenerator.Generate(DifficultyModel.EvaluateDefault(n), arena, PlayerModel.GeneratorTarget, out int attempts);
+                attemptCounts.TryGetValue(attempts, out int count);
+                attemptCounts[attempts] = count + 1;
+                checkedCount++;
+                if (!StageGenerator.IsFair(content, arena, PlayerModel.GeneratorTarget))
+                    failures.Add($"stage {n}: not fair");
+                var result = StageSimulator.Simulate(content, PlayerModel.Reference, arena);
+                if (!result.Flawless)
+                    failures.Add($"stage {n}: {result}");
+                var onTall = StageSimulator.Simulate(content.FitTo(arena, tall), PlayerModel.Reference, tall);
+                if (!onTall.Flawless)
+                    failures.Add($"stage {n} at 20:9: {onTall}");
+            }
+            TestContext.WriteLine($"{checkedCount} stages in {watch.Elapsed.TotalSeconds:0.0}s (full: {full}). Attempts needed: " +
+                string.Join(", ", attemptCounts.OrderBy(kv => kv.Key).Select(kv => $"{kv.Key}x{kv.Value}")));
+            CollectionAssert.IsEmpty(failures);
+        }
+
+        // A stage too crowded for any seed at normal spacing is widened until it passes, instead
+        // of being used unchecked.
+        [Test]
+        public void CrowdedStageIsWidenedUntilItIsFair()
+        {
+            var p = new DifficultyParams
+            {
+                stage = 4242,
+                enemyCount = 24,
+                speed = 2.4f,
+                speedJitter = 0.1f,
+                groupInterval = 0.02f,
+                maxGroupSize = 6,
+                multiSymbolRatio = 1f,
+                maxSymbolsPerEnemy = 4,
+                symbols = (SymbolId[])System.Enum.GetValues(typeof(SymbolId)),
+                newSymbols = new SymbolId[0],
+                recentSymbols = new SymbolId[0],
+                strokeBudget = 1.0f,
+            };
+            var content = StageGenerator.Generate(p, Arena.Reference, PlayerModel.GeneratorTarget, out int attempts);
+            TestContext.WriteLine($"attempts {attempts}");
+            Assert.Greater(attempts, 40, "the usual seeds and spacing must not be enough for this stage");
+            Assert.IsTrue(StageGenerator.IsFair(content, Arena.Reference, PlayerModel.GeneratorTarget));
+            Assert.AreEqual(p.enemyCount, content.Spawns.Count);
+        }
+
+        [Test]
+        public void SummonsRepeatEachOnItsOwnCycle()
+        {
+            var boss = new BossData
+            {
+                enabled = true,
+                summonCycle = 4f,
+                symbols = new List<SymbolId> { SymbolId.V },
+                summons = new List<SpawnEntry>
+                {
+                    new SpawnEntry(5f, SymbolId.Z, 0f, 1f),
+                    new SpawnEntry(0.5f, SymbolId.V, 90f, 1f),
+                },
+            };
+            var schedule = new SummonSchedule(boss, 10f);
+            var due = new List<SpawnEntry>();
+            var log = new List<(float time, SymbolId symbol)>();
+            for (float t = 0f; t <= 24f; t += 0.25f)
+            {
+                due.Clear();
+                schedule.TakeDue(t, due);
+                foreach (var s in due)
+                    log.Add((t, s.symbols[0]));
+            }
+            CollectionAssert.AreEqual(new[] { 10.5f, 14.5f, 18.5f, 22.5f }, log.Where(e => e.symbol == SymbolId.V).Select(e => e.time));
+            CollectionAssert.AreEqual(new[] { 15f, 19f, 23f }, log.Where(e => e.symbol == SymbolId.Z).Select(e => e.time));
+
+            boss.summonCycle = 0f;
+            var once = new SummonSchedule(boss, 0f);
+            due.Clear();
+            once.TakeDue(100f, due);
+            Assert.AreEqual(2, due.Count, "without a cycle each summon comes once");
+            due.Clear();
+            once.TakeDue(200f, due);
+            Assert.AreEqual(0, due.Count);
+        }
+
         [Test]
         public void EndlessDifficultyGrowsSlowlyFromStage100()
         {

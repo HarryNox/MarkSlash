@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
@@ -19,6 +20,59 @@ namespace MarkSlash.Stages
         }
 
         public bool HasBoss => Boss.IsActive;
+
+        // Stages are laid out for the designed view. A taller view starts enemies farther out, so
+        // each one is sent earlier by the extra distance over its speed and still arrives on the
+        // designed beat. The boss walks in from farther too and is sent earlier the same way, or
+        // earlier still so that no summon is due before it appears. Anything that would now start
+        // before the stage does pushes the whole stage back instead.
+        public StageContent FitTo(Arena designed, Arena actual)
+        {
+            float extra = actual.SpawnDistance - designed.SpawnDistance;
+            if (MathF.Abs(extra) < 1e-4f)
+                return this;
+
+            float earliest = 0f;
+            var spawns = new List<SpawnEntry>(Spawns.Count);
+            foreach (var s in Spawns)
+            {
+                var e = s;
+                e.time -= Lead(extra, s.speed);
+                earliest = MathF.Min(earliest, e.time);
+                spawns.Add(e);
+            }
+
+            var boss = Boss.Clone();
+            if (HasBoss)
+            {
+                float bossExtra = actual.BossSpawnDistance - designed.BossSpawnDistance;
+                float lead = Lead(bossExtra, MathF.Max(boss.speed, actual.bossEntrySpeed));
+                foreach (var s in boss.summons)
+                    lead = MathF.Max(lead, Lead(extra, s.speed) - s.time);
+                boss.appearTime -= lead;
+                for (int i = 0; i < boss.summons.Count; i++)
+                {
+                    var s = boss.summons[i];
+                    s.time += lead - Lead(extra, s.speed);
+                    boss.summons[i] = s;
+                }
+                earliest = MathF.Min(earliest, boss.appearTime);
+            }
+
+            if (earliest < 0f)
+            {
+                for (int i = 0; i < spawns.Count; i++)
+                {
+                    var s = spawns[i];
+                    s.time -= earliest;
+                    spawns[i] = s;
+                }
+                boss.appearTime -= earliest;
+            }
+            return new StageContent(spawns, boss);
+        }
+
+        static float Lead(float distance, float speed) => speed > 0f ? distance / speed : 0f;
 
         // Stable, so entries with the same time keep their order.
         public static void SortByTime(List<SpawnEntry> entries)
