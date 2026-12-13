@@ -28,14 +28,56 @@
     - ステージを始めるときの画面の形で合わせる（プレイ中にウィンドウの形を変えても、そのステージの間は合わせ直さない）。
 - UI はゲーム部分のカメラに合わせたキャンバス（Screen Space - Camera）に置き、基準解像度 720x1280 で拡大縮小する。
 - ノッチなどを避けるため、UI は Safe Area の内側に配置する。
-- 見た目は仮のもの（白い丸、記号の線、Unity 標準 UI の既定の見た目）。背景色・独自の配色・タイトル文字は入れない。
-- 文字の色：ボタンや板（一時停止・クリア・ゲームオーバーの白い板）の上の文字は Unity 標準の濃い灰色のまま。板に載らず背景の上に直接出る文字（HUD の Stage / HP / Score / コンボ / ボス、手本の「Draw this symbol」と 1 面目の説明・装甲の敵の説明、ステージ選択の見出しとページ番号、設定画面の見出し・項目名・値・認識ログの欄）は白にし、黒の薄い縁取り（`Outline`）を付ける。カメラの既定の背景色（約 RGB 49,77,121）とのコントラスト比は約 8.6:1（読みやすさの目安 4.5:1 以上）。色と縁取りは `Theme` の `Text On Background` / `Text Outline` で変えられる。
-- 素材は `Data/Theme.asset`（`Theme`）の 1 か所で差し替える。空の欄は仮の見た目のまま。手順は [ASSETS.md](ASSETS.md)。
-  - 主人公・敵・装甲の敵・ボスの本体：SpriteRenderer（仮は `Art/Placeholder/Circle.png`。装甲の敵は暗い色にして八角形の輪を重ねる）
-  - 記号：`Theme` の `Symbol Art`（`SymbolArt`）にスプライトを登録すればそれを使い、無ければ記号の形を線で描く
-  - 背景：`Theme` に入れたときだけ表示し、画面を覆うように拡大する
-  - UI：ボタン、パネル、星、スライダー、ロゴ（ロゴは空のスロットだけ置き、未設定なら何も出さない）
+- 見た目はネオン調（暗い背景に光る線）。詳しくは下の「見た目」。
+- 文字の色：板に載らず背景の上に直接出る文字（HUD の Stage / HP / スコア / コンボ / ボス、手本の「Draw this symbol」と 1 面目の説明・装甲の敵の説明、タイトルの一言と版、ステージ選択の見出しとページ番号、設定画面の見出し・項目名・値・説明・認識ログの欄）は白にし、黒の薄い縁取り（`Outline`）を付ける。背景色（RGB 7, 6, 26）とのコントラスト比は約 19:1（読みやすさの目安 4.5:1 以上）。色と縁取りは `Theme` の `Text On Background` / `Text Outline` で変えられる。ボタンや板（暗いガラスの板）の上の文字はそれぞれの明るい色のまま（テーマでは変わらない）。画面に出る全ての文字は、テストで実際の描画から文字と背後の明るさの比を測り、4.5:1 以上を確かめている（`ReadabilityTests`）。
+- 素材は `Data/Theme.asset`（`Theme`）の 1 か所で差し替える。空の欄は組み込みのネオンの見た目のまま。手順は [ASSETS.md](ASSETS.md)。
+  - 主人公・敵・装甲の敵・ボスの本体：SpriteRenderer（組み込みは `Art/Neon/World/body_*.png`）
+  - 記号：`Theme` の `Symbol Art`（`SymbolArt`）にスプライトを登録すればそれを使い、無ければ記号の形を光る線で描く
+  - 背景：`Theme` に入れたときだけ、ネオンの床の上に画面を覆うように拡大して出す
+  - UI：ボタン、パネル、星、スライダー、ロゴ、鍵の印
   - 文字の色：背景に直接載る文字の色と縁取りの色（既定は白と半透明の黒）
+
+### 見た目
+
+- 色の決まり（`Scripts/Runtime/Visuals/NeonPalette.cs`）：背景は濃い藍（RGB 7, 6, 26）。主人公はシアン。敵は種類ごとに色と形を変え、色を見分けにくい人にも形で分かるようにする。
+
+| 種類 | 色 | 形 | 動き |
+| --- | --- | --- | --- |
+| 普通の敵 | ピンク | 円 | ゆっくり回る |
+| 複数の記号の敵 | 橙 | 六角形 | 回る |
+| 突撃する敵（Rush） | 赤 | 主人公を指す三角形 | 溜めの間は震えて白く熱を帯び、主人公へ破線の予告線を引く。突っ込む間は尾を引く |
+| Swoop | 黄緑 | 菱形 | 主人公を向き、速い間は尾を引く |
+| 装甲の敵 | 青 | 八角形と、外側の 3 枚の八角形の板（外ほど明るい） | 板は体と逆に回る |
+| ボス | 紫 | 8 つの角の星と 2 つの回る輪 | 大きく育って現れる |
+
+  - 優先順は「装甲 > 突撃 > Swoop > 複数の記号 > 普通」（その敵への対応をいちばん変えるものを見せる）。
+  - 記号は白い芯と、敵の色の光の 2 本の線で描く。
+- 背景：上下のグラデーションの上に、細かい格子と太い格子（ワールド座標で固定）、5 秒ごとに中心から広がる光の輪、四隅を暗くするビネット。漂う小さな光の粒（最大 48 個）。被弾で赤、ボスで紫に縁が光る。
+- 描いている線：白い芯とシアンの光、先端の光の点と火花。離すと、認識できたらシアン、できなければ赤の残光が 0.35 秒残る。
+- 発光（Bloom）：URP の Bloom を 1 つだけ使う（`Data/PostProcess.asset`）。しきい値 1.0（白より明るいものだけ光らせる。加算の光の素材は明るさを 1 より上げて描き、文字・板・ボタンは 1 以下なので光らない）、強さ 0.9、広がり 0.62、画面の 1/4 の解像度から始めて最大 5 段、Dual フィルタ、高品質フィルタなし。
+- 字体：見出し・ボタン・HUD の数字は Orbitron（Bold / Black）、説明の文は Rajdhani（SemiBold / Bold）。どちらも SIL Open Font License 1.1（[ASSETS.md](ASSETS.md#字体)）。
+- タイトル：「MarkSlash」のロゴ（Mark はシアン、Slash はマゼンタのネオン管を斜めの一閃が切る）。点くときに数回ちらつき、そのあとゆっくり明滅する。背景に各種類の敵の輪郭が薄く漂う。
+- 画面の切り替え：暗転 0.2 秒 → 読み込み → 明転 0.32 秒（シアンの横線が走る）。パネルは 0.28 秒でふわっと浮き上がる。ボタンは押している間少し沈む。
+- 演出（`Effects/FeedbackDirector.cs`。ゲームの状態は変えず、`GameController` のイベントに応じて出すだけ）：
+
+| 時 | 演出 |
+| --- | --- |
+| 敵を倒した | 敵の色の火花と白い火花、光の破片、広がる輪、敵を横切る斬撃の線。0.05 秒の一時停止（ヒットストップ）、小さな揺れと白い光 |
+| 一筆で 2 体以上 | 上に加えて、体数に応じて長いヒットストップと強い揺れ、「DOUBLE / TRIPLE / QUAD SLASH」の大きな文字（4 体以上は金色） |
+| スコア | 当たった所から「+点数」が浮き上がって消える（コンボ 2 以上はシアン、5 以上は金色で大きく） |
+| コンボ | 数字が跳ねる。5 以上でピンク、10 以上で金色 |
+| 装甲が剥がれた | 板が 8 本の辺に割れて回りながら飛ぶ。最後の 1 枚で倒れたときは割れと撃破の両方 |
+| 突撃の溜め | 破線の予告線、震え、熱を帯びた色 |
+| 被弾 | 長めのヒットストップ、強い揺れ、赤い光、画面の縁が赤く光る、床が赤く脈打つ、主人公の周りを回る光（HP の数だけ）が 1 つ消えて体が赤く点滅、HUD の HP の菱形が 1 つ消える |
+| ボスが現れた | 「WARNING / BOSS APPROACHING」の帯（警告の縞が流れる）、床が紫に脈打ち揺れが高まる、2.3 秒で衝撃（大きな輪と火花） |
+| ボスに当てた / 倒した | 紫の火花と輪 / 0.9 秒のスローモーション、強い白い光、「BOSS DOWN」、連鎖する小爆発。クリア画面は 1.1 秒遅れて出る |
+| ステージ開始 | 「STAGE n」の帯 |
+| クリア | 金色の輪と火花。星が 1 つずつ跳ねて着地する（取っていない星は輪郭だけ） |
+| ゲームオーバー | 主人公が破片になって散る、赤い光 |
+
+  - ヒットストップは `Time.timeScale` を短い間だけ下げる。一時停止中（`timeScale` 0）には触らず、ヒットストップの最中に一時停止したらすぐ戻す。
+  - パーティクルは種類ごとに 1 つの `ParticleSystem` を使い回し（新しく作らない）、上限を決めてある（火花 420、破片 160、輪 40、装甲の辺 120、背景の粒 48。合計 788）。
+- 設定の「Reduce Effects」（演出を減らす）を ON にすると、画面の揺れと光（白・赤・紫の光、画面の縁の光、床の脈動）を出さない。パーティクルは 6 割に減らす。ヒットストップ・浮き上がるスコア・文字の演出は残す（揺れでも光でもないため）。既定は OFF。保存データの `reduceEffects`。
 
 ### シーンと画面の流れ
 
@@ -61,19 +103,20 @@ Main のクリア / ゲームオーバー / 一時停止の「Stage Select」→
 
 ### タイトル画面
 
-- ロゴ用の空のスロット（`Logo`）と、ボタン「Play」「Stage Select」「Settings」「Quit」。iOS では Quit を出さない。
+- ロゴ（`Theme` の `Logo` に入れればそれに替わる）、一言、ボタン「PLAY」「STAGE SELECT」「SETTINGS」「QUIT」、下に版。iOS では Quit を出さない。
 - Play は、まだクリアしていない最初のステージ（クリア済みの最大 + 1）から始める。
 
 ### ステージ選択
 
-- 1 ページ 20 面（4 列 × 5 行）。クリア済みの最大 + 1 面まで選べる。それより先は押せない（標準 UI の無効表示をすぐに出し、番号も薄くする。`Theme` の `Stage Locked` に絵を入れると鍵などの印を重ねる）。
-- 選べる面には獲得した最高の星（3 つの丸。取った星は黒、取っていない星は薄い黒。`Theme` に星の絵を入れればそれを使う）を出す。
+- 1 ページ 20 面（4 列 × 5 行）。クリア済みの最大 + 1 面まで選べる。それより先は押せない（無効の表示をすぐに出し、番号も薄くし、鍵の印を重ねる。`Theme` の `Stage Locked` に絵を入れればその印に替わる）。
+- 選べる面には獲得した最高の星（取った星は金色に光る星、取っていない星は薄い輪郭。`Theme` に星の絵を入れればそれを使う）を出す。
 - 101 面以降も同じ。ページは「<<」（最初）「<」「>」「>>」（到達した所）で送り、到達したページより先へは進めない。開いたときは到達した面のあるページを出す。
 
 ### 設定
 
 - 見出しを 5 回タップすると、隠し設定「Recognition Log」（認識の記録の ON / OFF）が出る（後述の「認識の記録」）。
 - Music（BGM）と Sound（効果音）の音量をスライダーで 0〜100% に設定する。動かした時点で音に反映し、設定画面を閉じるときに保存する（アプリが裏へ回ったときも保存）。既定は Music 80%、Sound 100%。
+- Reduce Effects（演出を減らす）：画面の揺れと光を止める（上の「見た目」）。閉じるときに保存する。
 
 ## ルール
 
@@ -283,7 +326,7 @@ $1 Unistroke Recognizer をもとにした方式。
 
 ### 保存
 
-- `Application.persistentDataPath/progress.json`（JSON）。中身：版番号、ステージごとの記録（ステージ番号・最高の星・最高スコア、記録がある面＝クリア済み）、見た手本、終えた説明（`introsSeen`。今は装甲の敵の `Armored` だけ）、到達した最大ステージ、音量、認識の記録の ON / OFF。
+- `Application.persistentDataPath/progress.json`（JSON）。中身：版番号、ステージごとの記録（ステージ番号・最高の星・最高スコア、記録がある面＝クリア済み）、見た手本、終えた説明（`introsSeen`。今は装甲の敵の `Armored` だけ）、到達した最大ステージ、音量、認識の記録の ON / OFF、演出を減らすかどうか（`reduceEffects`。版 1 のまま足した欄で、無ければ OFF として読む）。
   - `introsSeen` は版 1 のまま足した欄。無いファイル（以前の保存）は「まだ見ていない」として読む。知らない名前は読み込み時に捨てる。
 - 書き込みは一時ファイル（`progress.json.tmp`）に書いてから置き換える（`File.Replace`）。置き換え前の版は `progress.json.bak` に残す。書き込み中にアプリが落ちても、前の版か新しい版のどちらかが残る。
   - `File.Replace` が使えない環境では、今の `progress.json` を `.bak` へ移してから一時ファイルを `progress.json` へ移す。間で落ちたときは、読み込みが `.bak` を使う。
@@ -294,25 +337,38 @@ $1 Unistroke Recognizer をもとにした方式。
 
 ### 効果音・BGM と演出
 
-- `Data/Sounds.asset`（`SoundSet`）に AudioClip を入れると鳴る。空の欄は鳴らさない。音量は欄ごとに 0〜1 と、設定画面の音量を掛けたもの。
+- `Data/Sounds.asset`（`SoundSet`）に AudioClip を入れると鳴る。空の欄は鳴らさない。音量は欄ごとに 0〜1 と、設定画面の音量を掛けたもの。`Rebuild Scenes` で `Assets/MarkSlash/Audio/` の全ての音が欄に入る（[ASSETS.md](ASSETS.md#音sounds)）。
+- 段のある欄（Combo・Armor Break・Star）は `Steps` に段ごとの音を並べる。段が足りないときは最後の音を使う。
 
-| 効果音 | 鳴る時 |
-| --- | --- |
-| Stroke Start | 線を書き始めた（プレイ中・手本） |
-| Recognize Success / Recognize Fail | 線を離して、記号と判定された / されなかった（タップ扱いの短い線では鳴らさない） |
-| Enemy Defeat | 一筆で 1 体以上倒した（1 回だけ鳴らす） |
-| Armor Break | 一筆で装甲を 1 枚以上剥がした（1 回だけ鳴らす。手本の装甲の敵でも鳴る） |
-| Combo | その一筆でコンボが 2 以上になった |
-| Damage | 被弾した（無敵中は鳴らさない） |
-| Boss Defeat | ボスを倒した |
-| Stage Clear / Game Over | クリア / ゲームオーバー（BGM は止める） |
-| Button | ボタンを押した（全画面のボタン）。画面が切り替わっても途切れないよう、シーンをまたいで残る AudioSource で鳴らす |
+| 効果音 | 音 | 鳴る時 |
+| --- | --- | --- |
+| Stroke Start | `stroke_start` | 線を書き始めた（プレイ中・手本） |
+| Stroke Loop | `stroke_loop` | 線を書いている間ループで鳴らし、離したら・一時停止したら止める（専用の AudioSource） |
+| Recognize Success / Recognize Fail | `recognize_success` / `recognize_fail` | 線を離して、記号と判定された / されなかった（タップ扱いの短い線では鳴らさない） |
+| Enemy Defeat | `defeat_single` | 一筆で 1 体倒した |
+| Defeat Multi | `defeat_multi` | 一筆で 2 体以上倒した（Enemy Defeat の代わり。1 回だけ） |
+| Combo | `combo_01`〜`08` | その一筆でコンボが 2 以上になった。撃破の音に重ねる。コンボ 2 → 1 段目、3 → 2 段目…、9 以上は 8 段目 |
+| Armor Break | `armor_break_1`〜`3` | 装甲が剥がれた。1 枚目 → 1 段目、2 枚目 → 2 段目、最後の 1 枚（その敵が倒れる）→ 3 段目。一筆で複数剥がれたら、いちばん進んだ段を 1 回 |
+| Damage | `damage` | 被弾した（無敵中は鳴らさない） |
+| Boss Appear | `boss_appear` | ボスが現れた。BGM を止めて警報を鳴らし、2.3 秒（ステージの時間）後の衝撃に合わせて Boss の BGM を始める |
+| Boss Hit | `boss_hit` | ボスの記号を消した（倒したときは鳴らさない） |
+| Boss Defeat | `boss_defeat` | ボスを倒した |
+| Stage Start | `stage_start` | ステージのプレイが始まった（手本があるときは手本のあと） |
+| Stage Clear / Game Over | `stage_clear` / `game_over` | クリア / ゲームオーバー（BGM は止める） |
+| Star | `star_1`〜`3` | クリア画面で星が 1 つ着地するごと（1 つ目 → 1 段目…） |
+| Button | `ui_button` | ボタンを押した（全画面のボタン） |
+| Ui Back | `ui_back` | 戻る・閉じるボタン（`ButtonSound` を付けたボタン：ステージ選択と設定の Back、Quit）と、戻るキー |
+| Transition | `transition` | シーンを切り替える（暗転の始まり） |
 
-| BGM | 流れる時 |
-| --- | --- |
-| Title | タイトル画面 |
-| Stage | ステージ開始 |
-| Boss | ボスが現れた |
+- Button・Ui Back・Transition は、画面が切り替わっても途切れないよう、シーンをまたいで残る AudioSource で鳴らす。
+
+| BGM | 音 | 流れる時 |
+| --- | --- | --- |
+| Title | `title_bgm` | タイトル画面 |
+| Stage | `stage_bgm` | ステージ開始 |
+| Boss | `boss_bgm` | ボスが現れて 2.3 秒後（警報の衝撃から） |
+
+- BGM はループする（`AudioSource.loop`）。一時停止で止め、再開で続きから。クリアとゲームオーバーで止める。
 
 - `Data/Effects.asset`（`EffectSet`）にプレハブを入れると、その位置に出して、欄の `Lifetime` 秒後に消す。空の欄は何も出さない。
 
@@ -340,7 +396,12 @@ $1 Unistroke Recognizer をもとにした方式。
 | ステージ（1〜100） | `Assets/MarkSlash/Data/Stages/StageNNN.asset` |
 | ステージ一覧 | `Assets/MarkSlash/Data/StageDatabase.asset` |
 | 難易度の曲線・記号の導入順・101 面以降の上限 | `Assets/MarkSlash/Data/Difficulty.asset` |
-| 敵・装甲の敵・ボス | `Assets/MarkSlash/Prefabs/Enemy.prefab`、`ArmoredEnemy.prefab`、`Boss.prefab`（体のスプライトは `Body` の SpriteRenderer、装甲の輪は `Plates`） |
+| 敵・装甲の敵・ボス | `Assets/MarkSlash/Prefabs/Enemy.prefab`、`ArmoredEnemy.prefab`、`Boss.prefab`（体のスプライトは `Body` の SpriteRenderer、その光は `Body/Glow`、装甲の板は `Plates`、見た目の動きは `EnemyView` / `BossView`） |
+| ネオンの絵・アイコン | `Assets/MarkSlash/Art/Neon/`、`Art/Icons/`（`tools/art/make_art.py` で作る） |
+| 字体 | `Assets/MarkSlash/Fonts/`（ライセンスの文も同じ場所） |
+| シェーダーと素材 | `Assets/MarkSlash/Shaders/`（加算の光・背景）、`Assets/MarkSlash/Materials/` |
+| 発光（Bloom）の設定 | `Assets/MarkSlash/Data/PostProcess.asset` |
+| 演出 | `Scripts/Runtime/Effects/FeedbackDirector.cs`（シーンの `Feedback`） |
 | 敵の動き（突撃・Swoop・押し戻し） | `Scripts/Runtime/Stages/Approach.cs`（ゲームと模擬プレイで共通） |
 | ステージの生成・模擬プレイ | `Scripts/Runtime/Stages/Generation/` |
 | 記号のスプライト | `Assets/MarkSlash/Data/SymbolArt.asset`（`Theme` から参照） |
@@ -353,7 +414,8 @@ $1 Unistroke Recognizer をもとにした方式。
 - **Analyze Recognition Log...**：取り出した認識の記録を読み、しきい値ごとの結果を `Logs/RecognitionReport.txt` に書く。
 - **Generate Stages 1-100 (keeps hand-tuned)**：難易度の設定から 1〜100 面を書き出す。手で調整したステージは残す。
 - **Reset Difficulty To Defaults (regenerates stages)**：`Difficulty.asset` をコードの既定値に戻し、1〜100 面を書き出し直す（手で調整したステージは残す）。バッチモードでは `RebuildAllBatch` に `-resetDifficulty` を付けると、作り直しの前にこれを行う。
-- **Rebuild Scenes (overwrites)**：ステージの生成に加えて、Title・Main シーン、プレハブ、仮素材を作り直し、Build Settings を Title → Main にする（シーンとプレハブを手で変えた部分は消える）。`Theme`・`Sounds`・`Effects` は無ければ作り、入れた素材は残す。
+- **Rebuild Scenes (overwrites)**：ステージの生成に加えて、ネオンの絵・字体・音の取り込み設定、素材（`Materials/`）、発光の設定（`Data/PostProcess.asset`）、プレハブ、Title・Main シーン、アイコンとスプラッシュを作り直し、Build Settings を Title → Main にする（シーンとプレハブを手で変えた部分は消える）。`Theme`・`Effects` は無ければ作り、入れた素材は残す。`Sounds` の欄は `Audio/` の音で入れ直す。
+- **Apply Icons And Splash**：`Art/Icons/` のアイコン（共通・Android のアダプティブ・iOS）とスプラッシュのロゴを Player Settings に入れる。
 
 ## Player Settings
 

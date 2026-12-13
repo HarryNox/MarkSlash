@@ -6,6 +6,7 @@ using MarkSlash.Gameplay;
 using MarkSlash.Progress;
 using MarkSlash.Recognition;
 using MarkSlash.Stages;
+using MarkSlash.UI;
 using MarkSlash.View;
 using NUnit.Framework;
 using UnityEngine;
@@ -48,6 +49,7 @@ namespace MarkSlash.Tests
             _created.Clear();
             Time.timeScale = 1f;
             Time.captureDeltaTime = 0f;
+            SceneFlow.Cancel();
             var dir = Path.GetDirectoryName(_savePath);
             if (Directory.Exists(dir))
                 Directory.Delete(dir, true);
@@ -244,6 +246,10 @@ namespace MarkSlash.Tests
 
         protected IEnumerator Click(Button button)
         {
+            // A panel that is still holding back (after a boss falls) takes taps once it shows.
+            var intro = button.GetComponentInParent<PanelIntro>();
+            if (intro != null)
+                yield return WaitFor(() => intro.AcceptsInput, 3f, $"{button.name} to take taps");
             var rect = (RectTransform)button.transform;
             var screen = RectTransformUtility.WorldToScreenPoint(_camera, rect.TransformPoint(rect.rect.center));
             Move(_mouse.position, screen);
@@ -323,6 +329,9 @@ namespace MarkSlash.Tests
                 viewport.Apply();
             rt.Release();
             Object.Destroy(rt);
+            // Lay the interface out for the real screen again before anything clicks on it.
+            Canvas.ForceUpdateCanvases();
+            yield return null;
             onRendered?.Invoke(rendered);
         }
     }

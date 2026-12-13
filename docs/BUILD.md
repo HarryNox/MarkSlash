@@ -176,6 +176,19 @@ bash tools/build-android.sh aab
   ```
 
   `-quitAfter` 秒後に画面を `-captureScreenshot` のパスへ保存し、1 秒後に終了する。ログは `~/Library/Logs/HarryNox/MarkSlash/Player.log`（`Captured ...` の行に画面の大きさと `targetFrameRate` が出る）。
+- プレイ中の画面を見るときは `-demoStage <面>` を足す。その面から始め、いちばん近い敵の記号を 1 秒ごとに自動で描く（手本と説明は見た扱い、前の面はクリア済みの扱いにした一時的な保存データを使うので、本物の保存データは変わらない）。
+
+  ```sh
+  open -g -n Builds/Mac/MarkSlash.app --args -screen-width 540 -screen-height 1200 \
+    -demoStage 14 -captureScreenshot "$PWD/Logs/mac_play.png" -quitAfter 9
+  ```
+
+- 重さを測るときは `-benchmark <秒>`。いちばん重い場面（12 体の色々な敵を一筆でまとめて倒す、を繰り返す。光の破片・装甲の割れ・スコア・揺れ・発光をすべて出す）を、垂直同期と fps の上限を外して回し、1 フレームの時間を `FrameTimingManager`（CPU / GPU）と実時間で測る。結果は `-benchmarkLog <ファイル>` とログの `MarkSlash benchmark:` の行に出る。`-captureScreenshot` を付けると、2 回目の一斉撃破の瞬間を保存する。
+
+  ```sh
+  open -W -n Builds/Mac/MarkSlash.app --args -screen-width 1080 -screen-height 2400 \
+    -benchmark 20 -benchmarkLog "$PWD/Logs/mac_benchmark.txt" -captureScreenshot "$PWD/Logs/mac_benchmark.png"
+  ```
 
 ## Windows
 

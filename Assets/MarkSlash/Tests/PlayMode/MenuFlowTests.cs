@@ -54,7 +54,7 @@ namespace MarkSlash.Tests
         {
             yield return OpenTitle();
             Assert.AreEqual(TitlePage.Main, _title.Page);
-            Assert.IsFalse(GameObject.Find("Main Menu/Logo").GetComponent<Image>().enabled, "the logo slot is empty until a theme fills it");
+            Assert.IsTrue(GameObject.Find("Main Menu/Logo").GetComponent<Image>().enabled, "the built-in logo shows until a theme replaces it");
 #if !UNITY_IOS
             Assert.IsNotNull(GameObject.Find("Main Menu/Quit Button"));
 #endif
@@ -85,7 +85,7 @@ namespace MarkSlash.Tests
             Assert.AreEqual(record.Stars, Hud.ClearStars);
             Assert.Greater(record.Score, 0);
             Assert.AreEqual($"Score {record.Score}", Hud.ClearScoreText);
-            Assert.AreEqual($"Score {record.Score}", Hud.ScoreText);
+            Assert.AreEqual($"{record.Score}", Hud.ScoreText);
             Assert.IsTrue(record.FirstClear);
             Assert.IsNotNull(GameObject.Find("Clear Panel/Next Button"));
             yield return Screenshots.Capture(_camera, "clear", 720, 1280);
@@ -256,7 +256,11 @@ namespace MarkSlash.Tests
             Assert.AreEqual(GameState.Cleared, _game.State);
             for (int i = 0; i < 6; i++)
                 yield return PressBack();
-            yield return BackToTitle(TitlePage.Main);
+            // Presses during the fade out are ignored; the title opens where the first one led.
+            yield return BackToTitle(TitlePage.StageSelect);
+            for (int i = 0; i < 4; i++)
+                yield return PressBack();
+            Assert.AreEqual(TitlePage.Main, _title.Page, "further presses lead back to the main menu and stop there");
             Assert.AreEqual(1f, Time.timeScale);
 
             yield return Click("Main Menu/Settings Button");
@@ -313,7 +317,7 @@ namespace MarkSlash.Tests
             Assert.AreEqual(GameState.Playing, _game.State);
             Assert.AreEqual(1f, Time.timeScale);
             Assert.AreEqual(0, _game.Score.Score, "retry starts the score over");
-            Assert.AreEqual("Score 0", Hud.ScoreText);
+            Assert.AreEqual("0", Hud.ScoreText);
 
             yield return Click("Canvas/Safe Area/Pause Button");
             yield return Click("Pause Panel/Stages Button");

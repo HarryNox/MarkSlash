@@ -1,6 +1,6 @@
 # 素材の差し替え手順
 
-絵・音・演出は、次の 3 つのアセットに入れるだけで差し替わる。シーンやプレハブ、コードを触る必要はない。空の欄は今の仮の見た目（白い丸・線の記号・Unity 標準 UI）のまま、音と演出は何も出ない。
+絵・音・演出は、次の 3 つのアセットに入れるだけで差し替わる。シーンやプレハブ、コードを触る必要はない。`Theme` の空の欄は組み込みのネオンの見た目（下の「組み込みの見た目」）のまま。`Sounds` には `Audio/` の音が入っている。`Effects` の空の欄は何も足さない（組み込みの演出は `FeedbackDirector` が出す）。
 
 | アセット | 中身 |
 | --- | --- |
@@ -8,7 +8,38 @@
 | `Assets/MarkSlash/Data/Sounds.asset` | 効果音と BGM |
 | `Assets/MarkSlash/Data/Effects.asset` | 演出のプレハブ |
 
-`Tools > MarkSlash > Rebuild Scenes` を実行しても、これらに入れた素材は消えない。
+`Tools > MarkSlash > Rebuild Scenes` を実行しても、`Theme` と `Effects` に入れた素材は消えない（`Sounds` の欄は `Audio/` の音で入れ直すので、別の音を使うときは `Audio/` のファイルを置き換える）。
+
+## 組み込みの見た目
+
+全て自分のコード（`tools/art/make_art.py`：距離場から形を作り、光の広がりを付けて PNG に書き出す）と、シェーダー（`Assets/MarkSlash/Shaders/`）で作った。外部の絵は使っていない。
+
+| 置き場所 | 中身 |
+| --- | --- |
+| `Art/Neon/World/` | 主人公と各種類の敵の体（`body_*`：白い縁と暗い中身。色はコードで付ける）、その光（`glow_*`）、装甲の板（`plate_1`〜`3`）、主人公の内側と輪 |
+| `Art/Neon/Fx/` | 火花・破片・輪・装甲の辺・線の光・破線・画面の縁の光 |
+| `Art/Neon/UI/` | ボタン、板、ステージのマス（9 スライス。縁の幅は `borders.txt`）、スライダー、チェック、星、鍵、HP の菱形、ロゴなど |
+| `Art/Icons/` | アプリのアイコンとスプラッシュのロゴ（下の「アイコンとスプラッシュ」） |
+
+作り直すとき（Python 3、numpy、scipy、Pillow、字体のロゴには `Assets/MarkSlash/Fonts/Orbitron-Black.ttf` を使う）：
+
+```sh
+python3 tools/art/make_art.py                         # 全部
+python3 tools/art/make_art.py logo icon               # 名前を指定すると、それだけ（--list で一覧）
+python3 tools/art/make_art.py --sheet /tmp/sheet.png  # 一覧の画像も書き出す
+```
+
+色は `make_art.py` の先頭の定数と、`Scripts/Runtime/Visuals/NeonPalette.cs` の両方にある（体の絵は白なので、ゲーム中の色は `NeonPalette` で決まる）。書き出したら `Rebuild Scenes` で取り込み設定とシーンを作り直す。
+
+### 字体
+
+| ファイル | 字体 | 使う所 | ライセンス | 入手元 |
+| --- | --- | --- | --- | --- |
+| `Fonts/Orbitron-Bold.ttf`、`Orbitron-Black.ttf`、`Orbitron-Medium.ttf` | Orbitron（Matt McInerney） | 見出し・ボタン・HUD の数字・ロゴ | SIL Open Font License 1.1（`Fonts/Orbitron-OFL.txt`） | https://github.com/theleagueof/orbitron （配布物の静的な TTF をそのまま使う。手を加えていない） |
+| `Fonts/Rajdhani-SemiBold.ttf`、`Rajdhani-Bold.ttf` | Rajdhani（Indian Type Foundry） | 説明の文・小さな文字 | SIL Open Font License 1.1（`Fonts/Rajdhani-OFL.txt`） | https://github.com/google/fonts/tree/main/ofl/rajdhani |
+
+- OFL は、ライセンスの文を一緒に配れば、アプリに入れて配ってよい（字体だけを売るのは不可）。ライセンスの文は字体の隣に置いてある。
+- 字体を改変したもの（一部の字だけ抜き出したものも含む）を配るときは、予約された名前（Orbitron など）を使えない。今は改変していない。
 
 ## 絵（Theme）
 
@@ -18,22 +49,22 @@
 
 | 欄 | 使われる所 | 大きさの目安 |
 | --- | --- | --- |
-| Hero | 主人公の体 | 中心に置いた 1 × 1 ユニットの円に収まる絵。Pixels Per Unit = 画像の幅 にすると直径 1 になる |
-| Enemy | 敵の体（装甲の敵は Armored Enemy が空のときだけ） | 同上。プレハブ側で直径 0.9 に縮める |
-| Armored Enemy | 装甲の敵の体（未設定なら Enemy の絵、それも無ければ仮の丸を暗い色で） | 同上。プレハブ側で直径 1.24 に広げる。装甲の輪は `Prefabs/ArmoredEnemy.prefab` の `Plates` |
-| Boss | ボスの体 | 同上。プレハブ側で直径 2.8 に広げる |
-| Background | 背景（未設定なら出さない） | 縦長（9:16 以上）。画面を覆うように拡大し、はみ出た分は切れる |
+| Hero | 主人公の体（入れた絵は色を付けずにそのまま出す。被弾の点滅だけ赤くなる） | 中心に置いた 1 × 1 ユニットの円に収まる絵。Pixels Per Unit = 画像の幅 にすると直径 1 になる。プレハブ側で 1.15 倍 |
+| Enemy | 敵の体（装甲の敵は Armored Enemy が空のときだけ）。入れると種類ごとの形は使わず、この絵になる（光と色の縁取りは残る） | 同上。プレハブ側で 1.05 倍 |
+| Armored Enemy | 装甲の敵の体（未設定なら Enemy の絵、それも無ければ組み込みの八角形） | 同上。プレハブ側で 1.24 倍。装甲の板は `Prefabs/ArmoredEnemy.prefab` の `Plates` |
+| Boss | ボスの体 | 同上。プレハブ側で 3.3 倍 |
+| Background | 背景（未設定ならネオンの床だけ） | 縦長（9:16 以上）。床の上に、画面を覆うように拡大して出す。はみ出た分は切れる |
 | Symbol Art | 記号の絵（`SymbolArt` アセット） | 下の「記号」を参照 |
-| Logo | タイトル画面のロゴ（未設定なら出さない） | 枠は 560 × 280（基準 720 × 1280）。縦横比は保つ |
+| Logo | タイトル画面のロゴ（未設定なら組み込みの MarkSlash のロゴ） | 枠は 660 × 138（基準 720 × 1280）。縦横比は保つ |
 | Button | 全てのボタンの背景 | 9 スライス（Sprite Editor で Border を設定）にすると伸びても角が崩れない |
 | Panel | 一時停止・クリア・ゲームオーバーで文字とボタンの後ろに敷く板 | 9 スライス推奨。不透明にする（ゲーム画面は板の外側で黒く暗くなる） |
-| Star Filled / Star Empty | クリア画面とステージ選択の星 | 正方形。Empty が未設定なら Filled を薄くして使う。どちらも未設定なら、取った星は黒い丸、取っていない星は薄い黒の丸 |
-| Stage Locked | ステージ選択でまだ選べない面のボタンに重ねる印（未設定なら出さない） | 正方形。40 × 40 で表示 |
+| Star Filled / Star Empty | クリア画面とステージ選択の星 | 正方形。Empty が未設定なら Filled を薄くして使う。どちらも未設定なら、組み込みの金色の星と輪郭の星 |
+| Stage Locked | ステージ選択でまだ選べない面のボタンに重ねる印（未設定なら組み込みの鍵） | 正方形。36 × 36 で表示 |
 | Slider Background / Fill / Handle | 設定画面の音量スライダー | 9 スライス推奨 |
 
 ### 文字の色
 
-板やボタンに載らず、背景の上に直接出る文字（HUD の Stage / HP / Score / コンボ / ボス、手本の「Draw this symbol」と 1 面目の説明・装甲の敵の説明、ステージ選択の見出しとページ番号、設定画面の見出し・項目名・値）の色は `Theme` で変える。ボタンや白い板の上の文字は対象外（Unity 標準の濃い灰色のまま）。
+板やボタンに載らず、背景の上に直接出る文字（HUD の Stage / HP / スコア / コンボ / ボス、手本の「Draw this symbol」と 1 面目の説明・装甲の敵の説明、タイトルの一言と版、ステージ選択の見出しとページ番号、設定画面の見出し・項目名・値・説明）の色は `Theme` で変える。ボタンや板の上の文字は対象外（それぞれの明るい色のまま）。
 
 | 欄 | 既定 | 中身 |
 | --- | --- | --- |
@@ -44,13 +75,13 @@
 2. 再生すると、背景に直接出る全ての文字に反映される（`Theme Applier` が起動時とテーマの差し替え時に塗る）。
 3. 背景の絵を入れたら、文字と背景の明るさの差が十分か確かめる。目安は WCAG のコントラスト比 4.5:1 以上（例：明るい背景なら文字を黒〜濃い色に、縁取りを白に）。絵の明るさがまちまちなら縁取りの A を上げる。
 
-今の既定（白）は、カメラの既定の背景色（約 RGB 49, 77, 121）に対して約 8.6:1。
+今の既定（白）は、ネオンの背景色（RGB 7, 6, 26）に対して約 19:1。床の格子や光の上でも 4.5:1 以上あることを、テストが実際の画面で測って確かめている。
 
 当たり判定の大きさは絵ではなくプレハブの `Radius` で決まる（主人公 0.5、敵 0.45、装甲の敵 0.62、ボス 1.4）。絵の大きさを大きく変えるときは、`Prefabs/Enemy.prefab`（装甲の敵は `ArmoredEnemy.prefab`）の `Body` の Scale と `Enemy` の `Radius`、シーンの `Hero` の `Radius` を合わせて変える。装甲の敵の半径を変えたときは、模擬プレイが同じ値を使うよう `Arena.Reference` の `armoredRadius` も直す（テストで一致を確かめている）。
 
 ### 装甲の敵と突撃の見た目を差し替える
 
-装甲の敵と、突撃する敵の今の見た目は仮のもの（暗い丸と八角形の輪、突撃の前に揺れて赤みを帯びる）。差し替えるときは、次の状態とイベントを使う。
+装甲の敵と突撃する敵の今の見た目は `EnemyView`（青い八角形と 3 枚の光る板、赤い三角形が溜めの間に震えて熱を帯び、破線の予告線を引く）。作り替えるときは、次の状態とイベントを使う。
 
 | 取れるもの | 中身 |
 | --- | --- |
@@ -65,8 +96,9 @@
 | `GameController.ArmorBroken` イベント | どれかの敵の装甲が剥がれた（手本の敵も含む） |
 | `GameController.EnemyDefeated` イベント | 敵が一筆で倒れた（消える直前） |
 
-- 装甲の輪は `ArmorView`（`Plates` に、内側から順に Renderer を並べる。残りの枚数だけ表示する）。輪の絵を変えるだけなら、ここの Renderer を差し替える。
-- 揺れ・赤み・ひるみのつぶれ具合は `Enemy` の `Windup Shake` / `Rush Tint` / `Stagger Squash` で変えられる（揺れとつぶれは 0、赤みは白にすると出さない）。
+- 装甲の板は `ArmorView`（`Plates` に、内側から順に Renderer を並べる。残りの枚数だけ表示する）。板の絵を変えるだけなら、ここの SpriteRenderer の絵を差し替える。
+- 種類ごとの体と光の絵、回る速さは、プレハブの `EnemyView` の `Looks`。揺れ・ひるみのつぶれ具合は `EnemyView` の `Windup Shake` / `Stagger Squash`（0 にすると出さない）。色は `NeonPalette`。
+- `GameController` には演出用に `StrokeStruck`（一筆で当たったもの全部と位置・点数）、`StrokeJudged`、`Missed`、`Damaged`、`BossAppeared`、`StageStarted`、`StageCleared`、`StageFailed` のイベントもある。
 - 効果音 `Armor Break`、演出 `Armor Break` の欄に入れると、装甲が剥がれたときに鳴る・出る。
 
 ### 記号
@@ -83,7 +115,7 @@
 
 ## 音（Sounds）
 
-1. 音声ファイル（wav / ogg / mp3）を `Assets/MarkSlash/Audio/` などに置く。BGM は Inspector で **Load Type** を `Streaming` にするとメモリを食わない。
+1. 音声ファイル（wav / ogg / mp3）を `Assets/MarkSlash/Audio/` などに置く。BGM は Inspector で **Load Type** を `Streaming` にするとメモリを食わない（`Audio/Music` と `Audio/Sfx` の中は `Rebuild Scenes` が設定する）。
 2. `Data/Sounds.asset` の `Sounds`（効果音）と `Music`（BGM）の欄に AudioClip を入れる。`Volume` は欄ごとの音量（0〜1）。最初は 1 になっている。
 3. 各欄がいつ鳴るかは [SPEC.md の「効果音・BGM と演出」](SPEC.md#効果音bgm-と演出) を参照。BGM はループする。
 4. 実際の音量は「欄の Volume × 設定画面の Music / Sound」。
@@ -99,29 +131,29 @@
 | ファイル | 入れる欄 | 中身 |
 | --- | --- | --- |
 | `stroke_start.wav` | Stroke Start | 書き始めの小さな「チッ」 |
-| `stroke_loop.wav` | （欄なし） | 描いている間のかすかなシャー音。2 秒でループする（`AudioSource.loop` を ON にして、指を離したら止める） |
+| `stroke_loop.wav` | Stroke Loop | 描いている間のかすかなシャー音。2 秒でループする（`AudioSource.loop` を ON にして、指を離したら止める） |
 | `recognize_success.wav` | Recognize Success | 上がる 2 音のきらめき |
 | `recognize_fail.wav` | Recognize Fail | 下がる 2 回のブザー |
 | `defeat_single.wav` | Enemy Defeat | 撃破。鋭いクリック → 落ちるザップ → 低いパンチ → 光の破片のような高い粒 |
-| `defeat_multi.wav` | （欄なし） | 一筆で 2 体以上倒したときの、厚く長い版（Enemy Defeat の代わりに鳴らす） |
-| `combo_01.wav` 〜 `combo_08.wav` | Combo | コンボの段。C5 D5 E5 G5 A5 C6 D6 E6 と上がる鐘の音（撃破の音に重ねて鳴らす前提で、破裂音は入れていない）。コンボ 2 → `combo_01`、3 → `combo_02`…、9 以上は `combo_08` |
-| `armor_break_1.wav` 〜 `_3.wav` | Armor Break | 装甲が剥がれる金属音。1 枚目・2 枚目・3 枚目（最後の 1 枚）の順に高く、派手になる。3 枚目は砕け散る音 |
+| `defeat_multi.wav` | Defeat Multi | 一筆で 2 体以上倒したときの、厚く長い版（Enemy Defeat の代わりに鳴らす） |
+| `combo_01.wav` 〜 `combo_08.wav` | Combo（Steps） | コンボの段。C5 D5 E5 G5 A5 C6 D6 E6 と上がる鐘の音（撃破の音に重ねて鳴らす前提で、破裂音は入れていない）。コンボ 2 → `combo_01`、3 → `combo_02`…、9 以上は `combo_08` |
+| `armor_break_1.wav` 〜 `_3.wav` | Armor Break（Steps） | 装甲が剥がれる金属音。1 枚目・2 枚目・3 枚目（最後の 1 枚）の順に高く、派手になる。3 枚目は砕け散る音 |
 | `damage.wav` | Damage | 被弾。低い衝撃と、歪んで下がるブザー、最初の 0.2 秒はデジタルのノイズ |
-| `boss_appear.wav` | （欄なし） | ボスの登場。警報 → うなりが高まる → 2.3 秒で衝撃（約 6 秒） |
-| `boss_hit.wav` | （欄なし） | ボスにダメージ。重い金属の打撃 |
+| `boss_appear.wav` | Boss Appear | ボスの登場。警報 → うなりが高まる → 2.3 秒で衝撃（約 6 秒） |
+| `boss_hit.wav` | Boss Hit | ボスにダメージ。重い金属の打撃 |
 | `boss_defeat.wav` | Boss Defeat | ボスの撃破。大爆発と連鎖する小爆発、そのあとに明るい和音が立ち上がる |
-| `stage_start.wav` | （欄なし） | ステージ開始の合図。上がっていくノイズと、0.9 秒で一撃 |
+| `stage_start.wav` | Stage Start | ステージ開始の合図。上がっていくノイズと、0.9 秒で一撃 |
 | `stage_clear.wav` | Stage Clear | クリアのジングル（上がるアルペジオ → 和音） |
-| `star_1.wav` 〜 `star_3.wav` | （欄なし） | 星を 1 つずつ取ったときの音。1 → 3 の順に高く、音が増える |
+| `star_1.wav` 〜 `star_3.wav` | Star（Steps） | 星を 1 つずつ取ったときの音。1 → 3 の順に高く、音が増える |
 | `game_over.wav` | Game Over | 下がる短調の音と、止まりかけのテープのように落ちる最後の音 |
 | `ui_button.wav` | Button | ボタン（上がるブリップ） |
-| `ui_back.wav` | （欄なし） | 戻る・閉じるボタン用（下がるブリップ） |
-| `transition.wav` | （欄なし） | 画面の切り替え（シュッと上がって消える） |
+| `ui_back.wav` | Ui Back | 戻る・閉じるボタン用（下がるブリップ） |
+| `transition.wav` | Transition | 画面の切り替え（シュッと上がって消える） |
 | `Music/title_bgm.ogg` | Music の Title | 100 BPM、32 小節、76.8 秒。イ短調のゆったりしたシンセウェーブ |
 | `Music/stage_bgm.ogg` | Music の Stage | 126 BPM、40 小節、76.2 秒。4 つ打ちのドライブ感。最後の 4 小節は盛り上げて頭に戻る |
 | `Music/boss_bgm.ogg` | Music の Boss | 150 BPM、48 小節、76.8 秒。ニ短調（和声的短音階）の速いベースと警報 |
 
-「（欄なし）」の音は今の `SoundCue` に欄が無いので、鳴らすには欄を足す配線が要る。
+全ての音は `Sounds.asset` の欄に入っていて、[SPEC.md の「効果音・BGM と演出」](SPEC.md#効果音bgm-と演出) の時に鳴る（`Rebuild Scenes` がこの表のとおりに入れる）。段のある欄（Combo・Armor Break・Star）は `Steps` に段ごとの音が並ぶ。
 
 ### 音量
 
@@ -160,8 +192,10 @@
 
 ### 取り込みの設定（Unity）
 
-- BGM（`Audio/Music`）：**Load Type** を `Streaming`、**Compression Format** は `Vorbis` のまま。ループは `SoundPlayer` が `loop = true` にする。
-- 効果音（`Audio/Sfx`）：**Load Type** は `Decompress On Load`（短くてよく鳴るので、鳴らすたびに展開しない）。`boss_appear`・`boss_defeat`・`game_over`・`stage_clear` など 4 秒前後のものは `Compressed In Memory` でもよい。
+`Rebuild Scenes` が次のとおりに設定する（`NeonAssets.ImportAudio`。テストで確かめている）。
+
+- BGM（`Audio/Music`）：**Load Type** を `Streaming`、**Compression Format** は `Vorbis`（品質 70）。ループは `SoundPlayer` が `loop = true` にする。
+- 効果音（`Audio/Sfx`）：**Load Type** は `Decompress On Load`、形式は `ADPCM`（短くてよく鳴るので、鳴らすたびに展開しない）。3.5 秒以上のもの（`boss_appear`・`boss_defeat`・`game_over`・`stage_clear`）は `Compressed In Memory`・`Vorbis`。どれもモノラル。
 - 設定を変えると `.meta` が変わるので、音と一緒にコミットする。
 
 ### 作り直し方
@@ -187,40 +221,46 @@ python3 tools/sound/check_sounds.py --plots /tmp/sound-plots
 
 ## 演出（Effects）
 
+組み込みの演出（火花、破片、揺れ、ヒットストップなど。[SPEC.md の「見た目」](SPEC.md#見た目)）は `Main` シーンの `Feedback`（`FeedbackDirector`）が出す。`Effects` に入れたプレハブはそれに足して出る。
+
 1. 演出用のプレハブを作る（パーティクルなど）。位置は出す場所が原点になる。
 2. `Data/Effects.asset` の欄の `Prefab` に入れ、`Lifetime`（何秒後に消すか）を設定する。
 3. 演出は `Main` シーンの `Effects` オブジェクトの子として出し、ステージをやり直すと全て消える。
 
 ## アイコンとスプラッシュ
 
-アイコンと起動時のスプラッシュは `Project Settings > Player` で設定する（`Theme` ではない）。今はどちらも空（Unity の既定のアイコンと、Unity ロゴのスプラッシュ）。
+アイコンと起動時のスプラッシュは `Project Settings > Player` で設定する（`Theme` ではない）。今は `Art/Icons/` のネオンのアイコン（暗い藍に、シアンとマゼンタの「M」を一閃が切る）と、MarkSlash のロゴのスプラッシュ（Unity のロゴは出さない。背景は RGB 7, 6, 26）が入っている。`Tools > MarkSlash > Rebuild Scenes`（または `Apply Icons And Splash`）が `Art/Icons/` のファイルから入れ直すので、差し替えるときは同じ名前でファイルを置き換えてから実行する。
 
 ### 置き場所
 
-`Assets/MarkSlash/Art/Icons/` に置く（無ければ作る）。どれも PNG、透明部分は機種によって黒や白で埋まるので、四角いアイコンは背景まで塗ったものにする。
+`Assets/MarkSlash/Art/Icons/` にある（`make_art.py icon` で作り直せる）。どれも PNG、透明部分は機種によって黒や白で埋まるので、四角いアイコンは背景まで塗ったものにする。
 
-| ファイル（例） | 大きさ | 使い道 |
+| ファイル | 大きさ | 使い道 |
 | --- | --- | --- |
 | `Icon.png` | 1024 × 1024 | 全機種の共通アイコン。iOS の App Store 用（1024）にもなるので、透明部分と角丸は入れない（角は OS が丸める） |
 | `IconForeground.png` | 432 × 432 | Android のアダプティブアイコンの前景。大事な絵は中央の直径 264 の円の中に収める（外側は機種によって切れる） |
 | `IconBackground.png` | 432 × 432 | Android のアダプティブアイコンの背景（不透明） |
-| `Splash.png` | 横長なら 1200 × 600 程度 | スプラッシュのロゴ（背景は透明でよい） |
+| `Splash.png` | 1486 × 310 | スプラッシュのロゴ（背景は透明） |
 
 画像の Inspector では **Texture Type** を `Default`（アイコン）または `Sprite (2D and UI)`（スプラッシュのロゴ）にし、**Compression** を `None` にして Apply する。
 
-### アイコン
+### 手で入れるとき
+
+`Apply Icons And Splash` が次のとおりに入れる。手で入れる手順は以下。
+
+#### アイコン
 
 1. `Project Settings > Player` を開き、上の **Default Icon** に `Icon.png` を入れる。iOS・macOS・Windows はこれから全ての大きさが作られる。
 2. Android のタブ（ロボットの印）> **Icon** の **Adaptive** を開き、各大きさの欄の **Background** に `IconBackground.png`、**Foreground** に `IconForeground.png` を入れる（いちばん上の欄だけ入れれば、空の欄には縮小したものが使われる）。**Round** と **Legacy** は `Icon.png` でよい。
 3. iOS のタブ > **Icon** の **App Store**（1024）に `Icon.png` が入っているか確かめる（Default Icon から入らないときは手で入れる）。
 
-### スプラッシュ
+#### スプラッシュ
 
 1. `Project Settings > Player > Splash Image`。
 2. **Show Unity Logo** を OFF にすると Unity のロゴを出さない（Unity 6 では Personal でも OFF にできる）。スプラッシュ自体を出さないなら **Show Splash Screen** を OFF。
 3. 自分のロゴを出すときは **Logos** の `+` で `Splash.png` を足し、**Background Color**（または **Background Image**）を決める。
 
-設定を変えたら `ProjectSettings/ProjectSettings.asset` が変わるので、画像と一緒にコミットする。`Tools > MarkSlash > Apply Player Settings` とビルド用スクリプトはアイコンとスプラッシュを触らないので、入れたものは消えない。
+設定を変えたら `ProjectSettings/ProjectSettings.asset` が変わるので、画像と一緒にコミットする。`Apply Player Settings` とビルド用スクリプトはアイコンとスプラッシュを触らない。手で別の画像を入れたときは、`Rebuild Scenes` を実行すると `Art/Icons/` のものに戻るので注意する。
 
 ## 確かめ方
 

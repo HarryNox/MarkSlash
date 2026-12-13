@@ -1,4 +1,5 @@
 using MarkSlash.Theming;
+using MarkSlash.Visuals;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -43,9 +44,9 @@ namespace MarkSlash.Tests
         }
 
         [Test]
-        public void ThemeTextOnBackgroundIsWhiteAndReadableOnTheDefaultCameraColor()
+        public void ThemeTextOnBackgroundIsWhiteAndReadableOnTheNeonBackground()
         {
-            var background = DefaultCameraBackground();
+            var background = NeonPalette.Background;
             var fresh = ScriptableObject.CreateInstance<Theme>();
             try
             {
@@ -65,6 +66,26 @@ namespace MarkSlash.Tests
             Assert.AreEqual(Color.white, project.TextOnBackground);
             float ratio = Contrast.Ratio(project.TextOnBackground, background);
             Assert.GreaterOrEqual(ratio, Contrast.ReadableText, $"contrast {ratio:0.00}:1");
+        }
+
+        // Every color the interface draws text in (and every enemy color, which tints symbols and
+        // popups) stands out from the dark background by at least 4.5:1.
+        [Test]
+        public void EveryTextAndAccentColorIsReadableOnTheNeonBackground()
+        {
+            var colors = new (string name, Color color)[]
+            {
+                ("Text", NeonPalette.Text), ("TextDim", NeonPalette.TextDim), ("Hero", NeonPalette.Hero),
+                ("Gold", NeonPalette.Gold), ("Danger", NeonPalette.Danger), ("Normal", NeonPalette.Normal),
+                ("Multi", NeonPalette.Multi), ("Rush", NeonPalette.Rush), ("Swoop", NeonPalette.Swoop),
+                ("Armored", NeonPalette.Armored), ("Boss", NeonPalette.Boss),
+            };
+            foreach (var (name, color) in colors)
+            {
+                float ratio = Contrast.Ratio(color, NeonPalette.Background);
+                TestContext.WriteLine($"{name}: {ratio:0.00}:1");
+                Assert.GreaterOrEqual(ratio, Contrast.ReadableText, $"{name} {color}: {ratio:0.00}:1");
+            }
         }
 
         [Test]
