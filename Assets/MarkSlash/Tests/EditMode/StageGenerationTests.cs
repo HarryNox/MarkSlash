@@ -275,6 +275,119 @@ namespace MarkSlash.Tests
             }
         }
 
+        static string Describe(DifficultyParams p) => string.Join("|", new object[]
+        {
+            p.stage, p.enemyCount, p.speed.ToString("R"), p.speedJitter.ToString("R"), p.groupInterval.ToString("R"),
+            p.maxGroupSize, p.multiSymbolRatio.ToString("R"), p.maxSymbolsPerEnemy,
+            string.Join(",", p.symbols), string.Join(",", p.newSymbols), string.Join(",", p.recentSymbols),
+            p.boss, p.bossHp, p.bossSpeed.ToString("R"), p.summonCycle.ToString("R"), p.summonCount, p.strokeBudget.ToString("R"),
+            p.speedSpread.ToString("R"), p.rushRatio.ToString("R"), p.swoopRatio.ToString("R"), p.armoredRatio.ToString("R"),
+            p.newArmored, p.waveChance.ToString("R"), p.waveSize,
+        });
+
+        // Everything but the stage number, which only picks the layout.
+        static string DescribeDifficulty(DifficultyParams p)
+        {
+            p.stage = 0;
+            return Describe(p);
+        }
+
+        static ulong Hash(IEnumerable<string> lines)
+        {
+            ulong hash = 14695981039346656037UL;
+            foreach (char c in string.Join("\n", lines))
+            {
+                hash ^= c;
+                hash *= 1099511628211UL;
+            }
+            return hash;
+        }
+
+        [Test]
+        public void StagesPastTheCapAreAsHardAsTheCap()
+        {
+            int cap = DifficultyModel.CapStage;
+            Assert.AreEqual(500, cap);
+            string atCap = DescribeDifficulty(DifficultyModel.EvaluateDefault(cap));
+            foreach (int n in new[] { 1000, 5000, 100000, 2000000000 })
+                Assert.AreEqual(atCap, DescribeDifficulty(DifficultyModel.EvaluateDefault(n)), $"stage {n}");
+
+            // A stage past the cap is as hard as the stage at the same place in the next block
+            // of ten, all the way up; 501 starts that block, so it is eased like 491 and 101.
+            for (int offset = 1; offset <= DifficultyModel.BossEvery; offset++)
+            {
+                string first = DescribeDifficulty(DifficultyModel.EvaluateDefault(cap + offset));
+                foreach (int block in new[] { 1, 7, 50, 9500, 199999 })
+                {
+                    int n = cap + block * DifficultyModel.BossEvery + offset;
+                    Assert.AreEqual(first, DescribeDifficulty(DifficultyModel.EvaluateDefault(n)), $"stage {n}");
+                }
+            }
+
+            var p500 = DifficultyModel.EvaluateDefault(cap);
+            var p501 = DifficultyModel.EvaluateDefault(cap + 1);
+            Assert.AreEqual(p500.speed, p501.speed);
+            Assert.AreEqual(p500.multiSymbolRatio, p501.multiSymbolRatio);
+            Assert.AreEqual(p500.maxSymbolsPerEnemy, p501.maxSymbolsPerEnemy);
+            Assert.AreEqual(p500.strokeBudget, p501.strokeBudget);
+            Assert.AreEqual(p500.armoredRatio, p501.armoredRatio);
+            Assert.AreEqual(p500.bossHp, p501.bossHp);
+            Assert.AreEqual(p500.summonCount, p501.summonCount);
+            Assert.AreEqual(p500.waveSize, p501.waveSize);
+            Assert.IsFalse(p501.boss);
+        }
+
+        // With rules that would still be climbing at the cap, the cap is what stops them.
+        [Test]
+        public void CapStopsRulesThatWouldStillGrow()
+        {
+            var rules = new EndlessRules
+            {
+                enemyCountPerStage = 0.01f, enemyCountMax = 1000f,
+                speedPerStage = 0.0001f, speedMax = 10f,
+                bossHpPerStage = 0.01f, bossHpMax = 1000f,
+                armoredRatioPerStage = 0.0001f, armoredRatioMax = 1f,
+            };
+            DifficultyParams At(int stage) => DifficultyModel.Evaluate(stage, DifficultyModel.EvaluateDefault,
+                DifficultyModel.DefaultSymbolIntro(), rules, DifficultyModel.DefaultSpeedJitter, DifficultyModel.DefaultDecadeSwing);
+
+            int cap = DifficultyModel.CapStage;
+            Assert.Greater(At(cap).speed, At(cap - 10).speed);
+            Assert.Greater(At(cap).bossHp, At(cap - 100).bossHp);
+            string atCap = DescribeDifficulty(At(cap));
+            foreach (int n in new[] { cap + 10, 1000, 5000, 100000 })
+                Assert.AreEqual(atCap, DescribeDifficulty(At(n)), $"stage {n}");
+            Assert.AreEqual(At(cap).speed, At(cap + 1).speed);
+        }
+
+        [Test]
+        public void StagesPastTheCapStillChangeTheirLayout()
+        {
+            var numbers = new[] { 500, 501, 510, 1000, 5000, 100000 };
+            var fingerprints = numbers.Select(n => Endless(n).Fingerprint()).ToList();
+            CollectionAssert.AllItemsAreUnique(fingerprints);
+        }
+
+        // Stages 1-500 are exactly what they were before the cap. MARKSLASH_FULL_ENDLESS=1 also
+        // generates every one of them and compares the layouts.
+        [Test]
+        public void StagesUpToTheCapAreUnchanged()
+        {
+            var parameters = Enumerable.Range(1, 500).Select(n => Describe(DifficultyModel.EvaluateDefault(n)));
+            Assert.AreEqual(0x58d24f5bf4f11a91UL, Hash(parameters));
+
+            var layouts = new Dictionary<int, string>
+            {
+                { 101, "6cf9a4e570fd289b" }, { 150, "5cc08f295df32743" }, { 199, "33d7e132e37b90cd" }, { 250, "0436145a37b752fd" },
+                { 333, "c4354ee985ba1a45" }, { 420, "a794b96589d0c40e" }, { 499, "6a2877a990ef1594" }, { 500, "1d2997596259739c" },
+            };
+            foreach (var kv in layouts)
+                Assert.AreEqual(kv.Value, Endless(kv.Key).Fingerprint(), $"stage {kv.Key}");
+
+            if (System.Environment.GetEnvironmentVariable("MARKSLASH_FULL_ENDLESS") == "1")
+                Assert.AreEqual(0x316951a4da755cd9UL, Hash(Enumerable.Range(1, 500).Select(n => Endless(n).Fingerprint())));
+        }
+
         [Test]
         public void DatabaseGeneratesStagesPastItsList()
         {

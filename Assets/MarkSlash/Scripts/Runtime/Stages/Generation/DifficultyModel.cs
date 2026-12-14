@@ -115,6 +115,14 @@ namespace MarkSlash.Stages
         public const int BossEvery = 10;
         public const int RecentStages = 4;
 
+        // The hardest stage: every stage after it is as hard as this one (with the same easing
+        // over each block of ten, and a boss every ten) and only the layout changes, since that
+        // still follows the stage number.
+        public const int CapStage = 500;
+
+        // The stage whose difficulty a stage has: itself, or CapStage past it.
+        public static int LevelOf(int stage) => Math.Min(stage, CapStage);
+
         // How many times more often enemies come than in the first tuning: enemy counts (and boss
         // summons) are multiplied by it, and the time between them (and the stroke time the
         // stages are laid out for) divided by it, so a stage lasts about as long as before.
@@ -239,8 +247,9 @@ namespace MarkSlash.Stages
             if (stage < 1)
                 throw new ArgumentOutOfRangeException(nameof(stage));
 
-            float x = Math.Min(stage, FixedStageCount);
-            int beyond = Math.Max(0, stage - FixedStageCount);
+            int level = LevelOf(stage);
+            float x = Math.Min(level, FixedStageCount);
+            int beyond = Math.Max(0, level - FixedStageCount);
             float Value(DifficultyCurve c) => curve(c, x);
 
             float enemyCount = Grow(Value(DifficultyCurve.EnemyCount), endless.enemyCountPerStage, endless.enemyCountMax, beyond);
@@ -260,7 +269,7 @@ namespace MarkSlash.Stages
             float armored = Grow(Value(DifficultyCurve.ArmoredRatio), endless.armoredRatioPerStage, endless.armoredRatioMax, beyond);
             float waveChance = Grow(Value(DifficultyCurve.WaveChance), endless.waveChancePerStage, endless.waveChanceMax, beyond);
             float waveSize = Grow(Value(DifficultyCurve.WaveSize), endless.waveSizePerStage, endless.waveSizeMax, beyond);
-            bool armoredOn = armoredFrom > 0 && stage >= armoredFrom;
+            bool armoredOn = armoredFrom > 0 && level >= armoredFrom;
 
             float position = ((stage - 1) % BossEvery) / (float)(BossEvery - 1);
             float swing = 1f + decadeSwing * (position * 2f - 1f);
@@ -272,7 +281,7 @@ namespace MarkSlash.Stages
             sorted.Sort((a, b) => a.stage.CompareTo(b.stage));
             foreach (var entry in sorted)
             {
-                if (entry.stage > stage || unlocked.Contains(entry.symbol))
+                if (entry.stage > level || unlocked.Contains(entry.symbol))
                     continue;
                 unlocked.Add(entry.symbol);
                 if (entry.stage == stage)
