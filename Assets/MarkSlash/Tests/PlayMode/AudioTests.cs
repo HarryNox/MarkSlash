@@ -257,7 +257,7 @@ namespace MarkSlash.Tests
             Assert.IsTrue(source.isPlaying, "still playing after three lengths of the clip");
             Assert.IsTrue(source.loop);
 
-            yield return Click("Main Menu/Play Button");
+            yield return PressPlay(false);
             yield return WaitForScene(SceneFlow.GameScene);
             Assert.AreEqual(MusicCue.Stage, _game.Sound.CurrentMusic);
             Assert.AreEqual("stage_bgm", _game.Sound.MusicSource.clip.name);
@@ -341,7 +341,7 @@ namespace MarkSlash.Tests
             Assert.AreEqual(0.3f, PlayerProgress.Current.MusicVolume, 1e-3f, "saved");
             Assert.AreEqual(0.6f, PlayerProgress.Current.SoundVolume, 1e-3f);
 
-            yield return Click("Main Menu/Play Button");
+            yield return PressPlay(false);
             yield return WaitForScene(SceneFlow.GameScene);
             Assert.AreEqual(0.3f, _game.Sound.MusicSource.volume, 1e-3f, "the game scene starts at the saved volume");
             Assert.AreEqual(0.6f, _game.Sound.EffectSource.volume, 1e-3f);

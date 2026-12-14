@@ -22,6 +22,11 @@ namespace MarkSlash.UI
         [SerializeField] Button settingsButton;
         [SerializeField] Button quitButton;
 
+        [Header("Asked on Play: play the tutorial first?")]
+        [SerializeField] GameObject tutorialPrompt;
+        [SerializeField] Button tutorialYesButton;
+        [SerializeField] Button tutorialNoButton;
+
         [Header("Stage select")]
         [SerializeField] GameObject stageSelectPanel;
         [SerializeField] StageSelectView stageSelect;
@@ -31,6 +36,7 @@ namespace MarkSlash.UI
         [SerializeField] GameObject settingsPanel;
         [SerializeField] SettingsView settings;
         [SerializeField] Button settingsBackButton;
+        [SerializeField] Button settingsTutorialButton;
 
         Vector2[] _menuSlots;
 
@@ -38,11 +44,18 @@ namespace MarkSlash.UI
         public StageSelectView StageSelect => stageSelect;
         public SettingsView Settings => settings;
         public SoundPlayer Sound => sound;
+        public bool TutorialPromptShown => tutorialPrompt != null && tutorialPrompt.activeSelf;
         public int PlayStage => Mathf.Min(PlayerProgress.Current.UnlockedThrough, StageSelectView.LastStage(stageDatabase));
 
         void Awake()
         {
-            playButton.onClick.AddListener(() => StartStage(PlayStage));
+            playButton.onClick.AddListener(AskTutorial);
+            if (tutorialYesButton != null)
+                tutorialYesButton.onClick.AddListener(() => PlayTutorial(PlayStage));
+            if (tutorialNoButton != null)
+                tutorialNoButton.onClick.AddListener(() => StartStage(PlayStage));
+            if (settingsTutorialButton != null)
+                settingsTutorialButton.onClick.AddListener(() => PlayTutorial(null));
             stageSelectButton.onClick.AddListener(() => Show(TitlePage.StageSelect));
             settingsButton.onClick.AddListener(() => Show(TitlePage.Settings));
             stageSelectBackButton.onClick.AddListener(Back);
@@ -93,8 +106,38 @@ namespace MarkSlash.UI
                 BackKey();
         }
 
+        // Asked every time. Until the tutorial has been played through, Yes is the lit button.
+        void AskTutorial()
+        {
+            if (SceneFlow.IsLoading || tutorialPrompt == null)
+            {
+                StartStage(PlayStage);
+                return;
+            }
+            bool seen = PlayerProgress.Current.HasSeenIntro(PlayerProgress.TutorialIntro);
+            ButtonLook.SetPrimary(tutorialYesButton, !seen);
+            ButtonLook.SetPrimary(tutorialNoButton, seen);
+            tutorialPrompt.SetActive(true);
+        }
+
+        public void CloseTutorialPrompt()
+        {
+            if (tutorialPrompt != null)
+                tutorialPrompt.SetActive(false);
+        }
+
+        void PlayTutorial(int? thenStage)
+        {
+            if (thenStage.HasValue && !PlayerProgress.Current.IsUnlocked(thenStage.Value))
+                return;
+            if (Page == TitlePage.Settings)
+                SaveSettings();
+            SceneFlow.LoadTutorial(thenStage);
+        }
+
         public void Show(TitlePage page)
         {
+            CloseTutorialPrompt();
             if (Page == TitlePage.Settings && page != TitlePage.Settings)
                 SaveSettings();
             Page = page;
@@ -107,17 +150,25 @@ namespace MarkSlash.UI
                 settings.Open(PlayerProgress.Current);
         }
 
-        // The main menu is the root; back does nothing there so mashing it cannot quit the app.
+        // Back first closes the tutorial question. The main menu is the root; back does nothing
+        // there so mashing it cannot quit the app.
         public void Back()
         {
-            if (SceneFlow.IsLoading || Page == TitlePage.Main)
+            if (SceneFlow.IsLoading)
+                return;
+            if (TutorialPromptShown)
+            {
+                CloseTutorialPrompt();
+                return;
+            }
+            if (Page == TitlePage.Main)
                 return;
             Show(TitlePage.Main);
         }
 
         void BackKey()
         {
-            if (SceneFlow.IsLoading || Page == TitlePage.Main)
+            if (SceneFlow.IsLoading || (Page == TitlePage.Main && !TutorialPromptShown))
                 return;
             sound.Play(SoundCue.UiBack);
             Back();

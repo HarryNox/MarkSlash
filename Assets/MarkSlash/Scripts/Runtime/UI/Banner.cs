@@ -3,7 +3,7 @@ using UnityEngine.UI;
 
 namespace MarkSlash.UI
 {
-    // A strip across the screen: "STAGE 12" when play starts, and "WARNING" with moving stripes
+    // A strip across the screen: the stage number when play starts, and a warning with moving stripes
     // when a boss comes. Slides in, holds, slides out, on real time.
     public class Banner : MonoBehaviour
     {
@@ -30,12 +30,12 @@ namespace MarkSlash.UI
 
         public void ShowStage(int stage)
         {
-            Show($"STAGE {stage}", "SLASH THE SYMBOLS", Visuals.NeonPalette.Hero, false, 1.1f);
+            Show(Texts.StageBanner(stage), Texts.StageBannerSub, Visuals.NeonPalette.Hero, false, 1.1f);
         }
 
         public void ShowWarning()
         {
-            Show("WARNING", "BOSS APPROACHING", Visuals.NeonPalette.Danger, true, 2.1f);
+            Show(Texts.Warning, Texts.WarningSub, Visuals.NeonPalette.Danger, true, 2.1f);
         }
 
         // Takes it away at once (a result screen is coming up).

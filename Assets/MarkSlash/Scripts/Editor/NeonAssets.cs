@@ -39,10 +39,11 @@ namespace MarkSlash.Editor
         // Sound files this long or longer stay compressed in memory.
         public const float LongSoundSeconds = 3.5f;
 
-        public static Font Heading => LoadFont("Orbitron-Bold.ttf");
-        public static Font HeadingBlack => LoadFont("Orbitron-Black.ttf");
-        public static Font Body => LoadFont("Rajdhani-SemiBold.ttf");
-        public static Font BodyBold => LoadFont("Rajdhani-Bold.ttf");
+        // Words: M PLUS 1p (Japanese). Numbers alone (score, combo, stage cells): Orbitron.
+        public static Font Japanese => LoadFont("MPLUS1p-Bold.ttf");
+        public static Font JapaneseHeavy => LoadFont("MPLUS1p-Black.ttf");
+        public static Font Digits => LoadFont("Orbitron-Bold.ttf");
+        public static Font DigitsBlack => LoadFont("Orbitron-Black.ttf");
 
         public static Sprite World(string name) => LoadSprite($"{WorldDir}/{name}.png");
         public static Sprite Fx(string name) => LoadSprite($"{FxDir}/{name}.png");

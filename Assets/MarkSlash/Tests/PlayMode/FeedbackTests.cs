@@ -132,7 +132,7 @@ namespace MarkSlash.Tests
             _game.ForceClear();
             Assert.AreEqual(GameState.Cleared, _game.State);
             Assert.AreEqual(4, _game.Score.MaxCombo);
-            Assert.AreEqual("Max Combo 4", Hud.ClearComboText);
+            Assert.AreEqual(Texts.MaxCombo(4), Hud.ClearComboText);
             Assert.AreEqual(scoreBeforeClear + _game.Hp * _game.Score.Rules.hpBonus, _game.LastClear.Score, "the HP bonus is added on top");
         }
 
@@ -144,7 +144,7 @@ namespace MarkSlash.Tests
             UseIdleStage(SymbolId.Horizontal);
             _game.ForceClear();
             Assert.AreEqual(_game.MaxHp * _game.Score.Rules.hpBonus, _game.LastClear.Score);
-            Assert.AreEqual("Max Combo 0", Hud.ClearComboText);
+            Assert.AreEqual(Texts.MaxCombo(0), Hud.ClearComboText);
         }
 
         [UnityTest]
@@ -188,9 +188,9 @@ namespace MarkSlash.Tests
                 source = SoundPlayer.ButtonSource;
             };
 
-            yield return Click("Main Menu/Play Button");
+            yield return PressPlay(false);
             yield return WaitForScene(SceneFlow.GameScene);
-            Assert.AreEqual(1, played);
+            Assert.AreEqual(2, played, "Play, then No on the tutorial question");
             Assert.IsTrue(source != null, "the click is played from a source that outlives the title scene");
             Assert.AreEqual("DontDestroyOnLoad", source.gameObject.scene.name);
             Assert.IsTrue(source.enabled && source.gameObject.activeInHierarchy);

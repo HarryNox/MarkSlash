@@ -20,7 +20,7 @@ namespace MarkSlash.Progress
         public const int CurrentVersion = 1;
         public const float DefaultMusicVolume = 0.8f;
         public const float DefaultSoundVolume = 1f;
-        public static readonly string[] KnownIntros = { "Armored" };
+        public static readonly string[] KnownIntros = { "Armored", "Tutorial" };
 
         public int version = CurrentVersion;
         public List<StageRecord> stages = new List<StageRecord>();

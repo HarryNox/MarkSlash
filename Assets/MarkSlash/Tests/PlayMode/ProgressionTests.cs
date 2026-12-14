@@ -2,6 +2,7 @@ using System.Collections;
 using System.Linq;
 using MarkSlash.Gameplay;
 using MarkSlash.Stages;
+using MarkSlash.UI;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -91,7 +92,7 @@ namespace MarkSlash.Tests
 
             Load(1000);
             Assert.IsTrue(_game.Stage.HasBoss);
-            Assert.AreEqual("Stage 1000", GameObject.Find("Stage Label").GetComponent<Text>().text);
+            Assert.AreEqual(Texts.Stage(1000), GameObject.Find("Stage Label").GetComponent<Text>().text);
             yield return WaitFor(() => _game.CurrentBoss != null || _game.Enemies.Count > 0, 30f, "stage 1000 to start spawning");
         }
 

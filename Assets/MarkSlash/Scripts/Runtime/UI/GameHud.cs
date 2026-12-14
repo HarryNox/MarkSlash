@@ -30,6 +30,9 @@ namespace MarkSlash.UI
         [SerializeField] Button resumeButton;
         [SerializeField] Button pauseRetryButton;
         [SerializeField] Button pauseStagesButton;
+        [Tooltip("In the tutorial these stand in for Retry and Stage Select on the pause panel.")]
+        [SerializeField] Button pauseRestartTutorialButton;
+        [SerializeField] Button pauseQuitTutorialButton;
 
         [Header("Clear result")]
         [SerializeField] StarsView clearStars;
@@ -51,6 +54,7 @@ namespace MarkSlash.UI
         public event Action NextClicked;
         public event Action ResumeClicked;
         public event Action StagesClicked;
+        public event Action QuitTutorialClicked;
 
         int _shownCombo = -1;
         int _shownScore = -1;
@@ -72,6 +76,8 @@ namespace MarkSlash.UI
             Bind(gameOverStagesButton, () => StagesClicked?.Invoke());
             Bind(clearStagesButton, () => StagesClicked?.Invoke());
             Bind(pauseStagesButton, () => StagesClicked?.Invoke());
+            Bind(pauseRestartTutorialButton, () => RetryClicked?.Invoke());
+            Bind(pauseQuitTutorialButton, () => QuitTutorialClicked?.Invoke());
         }
 
         // The clear panel's buttons keep their order and fill the slots from the top, so a hidden
@@ -125,17 +131,30 @@ namespace MarkSlash.UI
                 button.onClick.AddListener(() => action());
         }
 
-        public void SetStage(int stageNumber)
+        public void SetStage(int stageNumber) => SetStageText(Texts.Stage(stageNumber));
+
+        public void SetStageText(string text)
         {
             if (stageLabel != null)
-                stageLabel.text = $"Stage {stageNumber}";
+                stageLabel.text = text;
+        }
+
+        public string StageText => stageLabel != null ? stageLabel.text : null;
+
+        // The pause panel of the tutorial offers to start it over or leave it.
+        public void SetLessonMode(bool lesson)
+        {
+            SetActive(pauseRetryButton != null ? pauseRetryButton.gameObject : null, !lesson);
+            SetActive(pauseStagesButton != null ? pauseStagesButton.gameObject : null, !lesson);
+            SetActive(pauseRestartTutorialButton != null ? pauseRestartTutorialButton.gameObject : null, lesson);
+            SetActive(pauseQuitTutorialButton != null ? pauseQuitTutorialButton.gameObject : null, lesson);
         }
 
         // The label is the caption; the pips show the count.
         public void SetHp(int hp, int max)
         {
             if (hpLabel != null)
-                hpLabel.text = "HP";
+                hpLabel.text = Texts.Hp;
             if (hpPips != null)
                 hpPips.Show(hp, max);
         }
@@ -153,7 +172,7 @@ namespace MarkSlash.UI
             }
         }
 
-        // The number of the combo, big, over a "COMBO" caption; it bounces each time it grows and
+        // The number of the combo, big, over a caption; it bounces each time it grows and
         // warms from cyan to pink (5 and up) to gold (10 and up).
         public void SetCombo(int combo)
         {
@@ -182,7 +201,7 @@ namespace MarkSlash.UI
         {
             if (bossLabel == null)
                 return;
-            bossLabel.text = $"Boss {hp}/{max}";
+            bossLabel.text = Texts.Boss(hp, max);
             bossLabel.gameObject.SetActive(true);
             if (bossBar != null)
                 bossBar.fillAmount = max > 0 ? (float)hp / max : 0f;
@@ -225,11 +244,11 @@ namespace MarkSlash.UI
             if (clearStars != null)
                 clearStars.Show(record.Stars, theme);
             if (clearScoreLabel != null)
-                clearScoreLabel.text = $"Score {record.Score}";
+                clearScoreLabel.text = Texts.Score(record.Score);
             if (clearBestLabel != null)
-                clearBestLabel.text = record.NewBestScore ? "New Best!" : $"Best {record.BestScore}";
+                clearBestLabel.text = record.NewBestScore ? Texts.NewBest : Texts.Best(record.BestScore);
             if (clearComboLabel != null)
-                clearComboLabel.text = $"Max Combo {maxCombo}";
+                clearComboLabel.text = Texts.MaxCombo(maxCombo);
             if (clearSequence != null)
                 clearSequence.Play(record.Stars, delay);
         }

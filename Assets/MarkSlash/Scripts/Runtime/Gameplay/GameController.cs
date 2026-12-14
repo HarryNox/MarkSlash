@@ -45,6 +45,8 @@ namespace MarkSlash.Gameplay
         [SerializeField] ThemeApplier themeApplier;
         [SerializeField] SoundPlayer sound;
         [SerializeField] EffectPlayer effects;
+        [Tooltip("The tutorial played from the title screen's Play question or from the settings.")]
+        [SerializeField] TutorialLesson lesson;
 
         [Header("Rules")]
         [SerializeField] int maxHp = 3;
@@ -83,6 +85,9 @@ namespace MarkSlash.Gameplay
         public Hero Hero => hero;
         public StageDatabase Database => stageDatabase;
         public StrokeInput StrokeInput => strokeInput;
+        public TutorialLesson Lesson => lesson;
+        // Playing the tutorial: no stage, and hits never bring HP below 1.
+        public bool InLesson { get; private set; }
         SymbolArt Art => Theme != null ? Theme.SymbolArt : null;
         PlayerProgress Progress => PlayerProgress.Current;
 
@@ -154,6 +159,7 @@ namespace MarkSlash.Gameplay
             strokeInput.StrokeEnded += OnStrokeEnded;
             if (hud != null)
             {
+                hud.QuitTutorialClicked += QuitLesson;
                 hud.PauseClicked += Pause;
                 hud.ResumeClicked += Resume;
                 hud.RetryClicked += Retry;
@@ -168,6 +174,7 @@ namespace MarkSlash.Gameplay
             strokeInput.StrokeEnded -= OnStrokeEnded;
             if (hud != null)
             {
+                hud.QuitTutorialClicked -= QuitLesson;
                 hud.PauseClicked -= Pause;
                 hud.ResumeClicked -= Resume;
                 hud.RetryClicked -= Retry;
@@ -179,6 +186,12 @@ namespace MarkSlash.Gameplay
 
         void Start()
         {
+            var tutorial = SceneFlow.TakePendingTutorial();
+            if (tutorial.HasValue && lesson != null)
+            {
+                lesson.Begin(tutorial.Value.thenStage);
+                return;
+            }
             var requested = SceneFlow.TakePendingStage();
             int stage = requested ?? startStage;
             if (requested.HasValue && !Progress.IsUnlocked(stage))
@@ -192,6 +205,74 @@ namespace MarkSlash.Gameplay
         }
 
         public void LoadStage(int stageNumber)
+        {
+            if (InLesson && lesson != null)
+                lesson.Stop();
+            InLesson = false;
+            ResetPlay(stageNumber);
+            hud.SetStage(stageNumber);
+            hud.SetLessonMode(false);
+
+            _tutorialQueue.Clear();
+            RemoveTutorialEnemy();
+            _armorTutorialPending = false;
+            if (stageDatabase != null)
+            {
+                foreach (var symbol in stageDatabase.NewSymbolsIn(stageNumber))
+                {
+                    if (!Progress.HasSeenTutorial(symbol))
+                        _tutorialQueue.Enqueue(symbol);
+                }
+                _armorTutorialPending = stageDatabase.IntroducesArmored(stageNumber) && !Progress.HasSeenIntro(PlayerProgress.ArmoredIntro);
+            }
+            if (sound != null)
+                sound.PlayMusic(MusicCue.Stage);
+            AdvanceTutorial();
+            if (Progress.NoteReached(stageNumber))
+                Progress.Save();
+        }
+
+        // An empty field for the tutorial to bring its own enemies into. It never clears by itself.
+        public void BeginLesson()
+        {
+            InLesson = true;
+            ResetPlay(0);
+            _stage = null;
+            _stageTime = 0f;
+            hud.SetStageText(Texts.Tutorial);
+            hud.SetLessonMode(true);
+            _tutorialQueue.Clear();
+            RemoveTutorialEnemy();
+            _armorTutorialPending = false;
+            tutorialGuide.gameObject.SetActive(false);
+            hud.ShowTutorial(false, false);
+            State = GameState.Playing;
+            if (sound != null)
+                sound.PlayMusic(MusicCue.Stage);
+        }
+
+        // The tutorial's last step is done: play stops and its own panel takes over.
+        public void EndLesson()
+        {
+            if (!InLesson)
+                return;
+            State = GameState.Cleared;
+            strokeInput.AcceptInput = false;
+            hero.SetBlinking(false, 0f);
+            hud.SetPauseButtonVisible(false);
+            hud.SetCombo(0);
+            ClearEnemies();
+            PlaySound(SoundCue.StageClear);
+            SpawnEffect(EffectCue.StageClear, hero.transform.position);
+        }
+
+        void QuitLesson()
+        {
+            if (InLesson && lesson != null)
+                lesson.Leave();
+        }
+
+        void ResetPlay(int stageNumber)
         {
             Time.timeScale = 1f;
             ClearEnemies();
@@ -214,7 +295,6 @@ namespace MarkSlash.Gameplay
             if (effects != null)
                 effects.Clear();
 
-            hud.SetStage(stageNumber);
             hud.SetHp(Hp, maxHp);
             hud.HideBoss();
             hud.ShowGameOver(false);
@@ -224,27 +304,15 @@ namespace MarkSlash.Gameplay
             hud.SetCombo(0);
             hud.SetPauseButtonVisible(true);
             strokeInput.AcceptInput = true;
-
-            _tutorialQueue.Clear();
-            RemoveTutorialEnemy();
-            _armorTutorialPending = false;
-            if (stageDatabase != null)
-            {
-                foreach (var symbol in stageDatabase.NewSymbolsIn(stageNumber))
-                {
-                    if (!Progress.HasSeenTutorial(symbol))
-                        _tutorialQueue.Enqueue(symbol);
-                }
-                _armorTutorialPending = stageDatabase.IntroducesArmored(stageNumber) && !Progress.HasSeenIntro(PlayerProgress.ArmoredIntro);
-            }
-            if (sound != null)
-                sound.PlayMusic(MusicCue.Stage);
-            AdvanceTutorial();
-            if (Progress.NoteReached(stageNumber))
-                Progress.Save();
         }
 
-        public void Retry() => LoadStage(StageNumber);
+        public void Retry()
+        {
+            if (InLesson && lesson != null)
+                lesson.Restart();
+            else
+                LoadStage(StageNumber);
+        }
 
         public void NextStage()
         {
@@ -277,7 +345,13 @@ namespace MarkSlash.Gameplay
                 sound.PauseMusic(false);
         }
 
-        public void GoToStageSelect() => SceneFlow.LoadTitle(TitlePage.StageSelect);
+        public void GoToStageSelect()
+        {
+            if (InLesson)
+                QuitLesson();
+            else
+                SceneFlow.LoadTitle(TitlePage.StageSelect);
+        }
 
         // Going to the background or losing focus pauses, which also drops a half-drawn stroke.
         void OnApplicationPause(bool paused)
@@ -464,7 +538,7 @@ namespace MarkSlash.Gameplay
                 touched = true;
             }
 
-            if (touched && !IsInvulnerable && Hp > 0)
+            if (touched && !IsInvulnerable && Hp > (InLesson ? 1 : 0))
             {
                 Hp--;
                 _invulnerableUntil = Time.time + invulnerableDuration;

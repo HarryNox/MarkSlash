@@ -101,9 +101,9 @@ namespace MarkSlash.Tests
         [Test]
         public void FontsShipWithTheirLicense()
         {
-            foreach (var font in new[] { "Orbitron-Bold", "Orbitron-Black", "Orbitron-Medium", "Rajdhani-SemiBold", "Rajdhani-Bold" })
+            foreach (var font in new[] { "Orbitron-Bold", "Orbitron-Black", "Orbitron-Medium", "MPLUS1p-Bold", "MPLUS1p-Black" })
                 Assert.IsNotNull(AssetDatabase.LoadAssetAtPath<Font>($"Assets/MarkSlash/Fonts/{font}.ttf"), font);
-            foreach (var license in new[] { "Orbitron-OFL.txt", "Rajdhani-OFL.txt" })
+            foreach (var license in new[] { "Orbitron-OFL.txt", "MPLUS1p-OFL.txt" })
             {
                 var text = File.ReadAllText(Path.Combine("Assets/MarkSlash/Fonts", license));
                 StringAssert.Contains("SIL OPEN FONT LICENSE", text.ToUpperInvariant(), license);

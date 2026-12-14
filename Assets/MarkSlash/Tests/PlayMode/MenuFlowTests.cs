@@ -83,10 +83,10 @@ namespace MarkSlash.Tests
             Assert.AreEqual(_game.Hp, record.Stars, "one star per HP left");
             Assert.AreEqual(record.Stars, Hud.ClearStars);
             Assert.Greater(record.Score, 0);
-            Assert.AreEqual($"Score {record.Score}", Hud.ClearScoreText);
+            Assert.AreEqual(Texts.Score(record.Score), Hud.ClearScoreText);
             Assert.AreEqual($"{record.Score}", Hud.ScoreText);
             Assert.Greater(_game.Score.MaxCombo, 0, "stage 1 is cleared by slashing");
-            Assert.AreEqual($"Max Combo {_game.Score.MaxCombo}", Hud.ClearComboText);
+            Assert.AreEqual(Texts.MaxCombo(_game.Score.MaxCombo), Hud.ClearComboText);
             Assert.IsTrue(record.FirstClear);
             Assert.IsNotNull(GameObject.Find("Clear Panel/Next Button"));
             yield return Screenshots.Capture(_camera, "clear", 720, 1280);
@@ -112,7 +112,7 @@ namespace MarkSlash.Tests
 
             yield return PressBack();
             Assert.AreEqual(TitlePage.Main, _title.Page);
-            yield return Click("Main Menu/Play Button");
+            yield return PressPlay(false);
             yield return WaitForScene(SceneFlow.GameScene);
             Assert.AreEqual(2, _game.StageNumber, "Play continues from the first stage not yet cleared");
             Assert.AreEqual(SymbolId.Vertical, _game.TutorialSymbol, "stage 2 brings a new symbol");

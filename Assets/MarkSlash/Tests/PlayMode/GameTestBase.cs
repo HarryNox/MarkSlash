@@ -85,6 +85,14 @@ namespace MarkSlash.Tests
             yield return Click(go.GetComponent<Button>());
         }
 
+        // Play on the main menu always asks about the tutorial first; this answers it.
+        protected IEnumerator PressPlay(bool tutorial)
+        {
+            yield return Click("Main Menu/Play Button");
+            Assert.IsNotNull(GameObject.Find("Tutorial Prompt"), "Play asks about the tutorial");
+            yield return Click(tutorial ? "Tutorial Prompt/Yes Button" : "Tutorial Prompt/No Button");
+        }
+
         protected IEnumerator LoadMain()
         {
             yield return SceneManager.LoadSceneAsync("Main", LoadSceneMode.Single);
