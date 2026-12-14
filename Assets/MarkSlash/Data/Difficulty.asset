@@ -17,53 +17,53 @@ MonoBehaviour:
     m_Curve:
     - serializedVersion: 3
       time: 1
-      value: 16
+      value: 40
       inSlope: 0
-      outSlope: 0.6666667
+      outSlope: 1.6666666
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
       time: 10
-      value: 22
-      inSlope: 0.6666667
-      outSlope: 0.4
+      value: 55
+      inSlope: 1.6666666
+      outSlope: 1
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
       time: 20
-      value: 26
-      inSlope: 0.4
-      outSlope: 0.4
+      value: 65
+      inSlope: 1
+      outSlope: 1
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
       time: 30
-      value: 30
-      inSlope: 0.4
-      outSlope: 0.26666668
+      value: 75
+      inSlope: 1
+      outSlope: 0.6666667
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
       time: 60
-      value: 38
-      inSlope: 0.26666668
-      outSlope: 0.2
+      value: 95
+      inSlope: 0.6666667
+      outSlope: 0.5
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
       time: 100
-      value: 46
-      inSlope: 0.2
+      value: 115
+      inSlope: 0.5
       outSlope: 0
       tangentMode: 0
       weightedMode: 0
@@ -128,44 +128,44 @@ MonoBehaviour:
     m_Curve:
     - serializedVersion: 3
       time: 1
-      value: 1.45
+      value: 0.58000004
       inSlope: 0
-      outSlope: -0.0055555636
+      outSlope: -0.0022222267
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
       time: 10
-      value: 1.4
-      inSlope: -0.0055555636
-      outSlope: -0.0050000013
+      value: 0.56
+      inSlope: -0.0022222267
+      outSlope: -0.002000001
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
       time: 30
-      value: 1.3
-      inSlope: -0.0050000013
-      outSlope: -0.004
+      value: 0.52
+      inSlope: -0.002000001
+      outSlope: -0.0016000003
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
       time: 60
-      value: 1.18
-      inSlope: -0.004
-      outSlope: -0.0032499998
+      value: 0.47199997
+      inSlope: -0.0016000003
+      outSlope: -0.0012999997
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
       time: 100
-      value: 1.05
-      inSlope: -0.0032499998
+      value: 0.42
+      inSlope: -0.0012999997
       outSlope: 0
       tangentMode: 0
       weightedMode: 0
@@ -359,53 +359,53 @@ MonoBehaviour:
     m_Curve:
     - serializedVersion: 3
       time: 1
-      value: 1.7
+      value: 0.68
       inSlope: 0
-      outSlope: -0.011111114
+      outSlope: -0.0044444404
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
       time: 10
-      value: 1.6
-      inSlope: -0.011111114
-      outSlope: -0.013333336
+      value: 0.64000005
+      inSlope: -0.0044444404
+      outSlope: -0.005333336
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
       time: 25
-      value: 1.4
-      inSlope: -0.013333336
-      outSlope: -0.005999999
+      value: 0.56
+      inSlope: -0.005333336
+      outSlope: -0.0024
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
       time: 50
-      value: 1.25
-      inSlope: -0.005999999
-      outSlope: -0.001999998
+      value: 0.5
+      inSlope: -0.0024
+      outSlope: -0.0007999992
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
       time: 75
-      value: 1.2
-      inSlope: -0.001999998
-      outSlope: -0.002000003
+      value: 0.48000002
+      inSlope: -0.0007999992
+      outSlope: -0.00080000045
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
       time: 100
-      value: 1.15
-      inSlope: -0.002000003
+      value: 0.46
+      inSlope: -0.00080000045
       outSlope: 0
       tangentMode: 0
       weightedMode: 0
@@ -809,26 +809,26 @@ MonoBehaviour:
     m_Curve:
     - serializedVersion: 3
       time: 10
-      value: 1
+      value: 2.5
       inSlope: 0
-      outSlope: 0.033333335
+      outSlope: 0.083333336
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
       time: 40
-      value: 2
-      inSlope: 0.033333335
-      outSlope: 0.033333335
+      value: 5
+      inSlope: 0.083333336
+      outSlope: 0.083333336
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
       time: 70
-      value: 3
-      inSlope: 0.033333335
+      value: 7.5
+      inSlope: 0.083333336
       outSlope: 0
       tangentMode: 0
       weightedMode: 0
@@ -836,7 +836,7 @@ MonoBehaviour:
       outWeight: 0
     - serializedVersion: 3
       time: 100
-      value: 3
+      value: 7.5
       inSlope: 0
       outSlope: 0
       tangentMode: 0
@@ -864,12 +864,12 @@ MonoBehaviour:
   - stage: 22
     symbol: 7
   endless:
-    enemyCountPerStage: 0.1
-    enemyCountMax: 54
+    enemyCountPerStage: 0.25
+    enemyCountMax: 135
     speedPerStage: 0.003
     speedMax: 2.2
-    groupIntervalPerStage: -0.002
-    groupIntervalMin: 1
+    groupIntervalPerStage: -0.00080000004
+    groupIntervalMin: 0.4
     multiSymbolRatioPerStage: 0.002
     multiSymbolRatioMax: 0.55
     maxSymbolsPerEnemyPerStage: 0.005
@@ -880,10 +880,10 @@ MonoBehaviour:
     bossSpeedMax: 0.6
     summonCyclePerStage: -0.01
     summonCycleMin: 4
-    summonCountPerStage: 0.01
-    summonCountMax: 4
-    strokeBudgetPerStage: -0.001
-    strokeBudgetMin: 1.15
+    summonCountPerStage: 0.024999999
+    summonCountMax: 10
+    strokeBudgetPerStage: -0.00040000002
+    strokeBudgetMin: 0.45999998
     speedSpreadPerStage: 0.001
     speedSpreadMax: 0.45
     rushRatioPerStage: 0.001

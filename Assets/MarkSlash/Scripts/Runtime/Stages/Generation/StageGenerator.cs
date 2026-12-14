@@ -16,7 +16,8 @@ namespace MarkSlash.Stages
         const float BossPreWaveShare = 0.4f;
         const float BossAngleClearance = 40f;
         const float MinSpeed = 0.4f;
-        const float FastestChecked = 0.7f;
+        const float FastestChecked = 0.7f / DifficultyModel.Pace;
+        const float CheckedStep = 0.1f / DifficultyModel.Pace;
         const float MinSpawnTime = 0.5f;
         const float FairSpeedMargin = 0.2f;
         const float BurstTightness = 0.75f;
@@ -29,7 +30,11 @@ namespace MarkSlash.Stages
         const float WaveSpread = 0.35f;
         const float WaveBreather = 1.5f;
         const float NearArrival = 1.5f;
-        const int AngleTries = 24;
+        const int AngleTries = 48;
+        // Two enemies closer than this in angle must be at least an enemy apart along the way in
+        // when the first one reaches the hero, so that neither hides the other.
+        public const float OverlapAngle = 20f;
+        public const float OverlapClearance = 0.1f;
 
         // Builds a stage and checks it against the generator's target player and every faster
         // player down to FastestChecked. If any of them would take damage, the stage is rebuilt
@@ -47,7 +52,7 @@ namespace MarkSlash.Stages
             tall.halfHeight = MathF.Max(arena.halfHeight, arena.halfWidth * 20f / 9f);
             if (!IsClean(content.FitTo(arena, tall), PlayerModel.Reference, tall))
                 return false;
-            for (float stroke = FastestChecked; stroke < target.strokeTime; stroke += 0.1f)
+            for (float stroke = FastestChecked; stroke < target.strokeTime; stroke += CheckedStep)
             {
                 if (!StageSimulator.Simulate(content, new PlayerModel(stroke, target.reactionTime), arena).Flawless)
                     return false;
@@ -93,7 +98,35 @@ namespace MarkSlash.Stages
         static bool TryBuild(DifficultyParams p, int attempt, float stretch, bool solo, Arena arena, PlayerModel target, out StageContent content)
         {
             content = Build(p, StageRandom.ForStage(p.stage, attempt), stretch, arena, target, solo);
-            return IsFair(content, arena, target);
+            return !HasOverlap(content, arena) && IsFair(content, arena, target);
+        }
+
+        // True if some enemy comes in so close behind another, at nearly the same angle, that the
+        // two would overlap on screen.
+        public static bool HasOverlap(StageContent content, Arena arena)
+        {
+            var spawns = content.Spawns;
+            int n = spawns.Count;
+            var arrivals = new float[n];
+            for (int i = 0; i < n; i++)
+                arrivals[i] = spawns[i].time + Approach.TravelTime(spawns[i], arena.SpawnDistance, 0f);
+            for (int i = 0; i < n; i++)
+            {
+                for (int j = 0; j < n; j++)
+                {
+                    if (i == j || arrivals[j] < arrivals[i] || (arrivals[j] == arrivals[i] && j < i))
+                        continue;
+                    if (AngleGap(spawns[i].angle, spawns[j].angle) >= OverlapAngle)
+                        continue;
+                    // Where j is when i reaches the hero.
+                    var later = Approach.Start(spawns[j], arena.SpawnDistance);
+                    later.Advance(MathF.Max(0f, arrivals[i] - spawns[j].time));
+                    float needed = arena.RadiusOf(spawns[i].kind) + arena.RadiusOf(spawns[j].kind) + OverlapClearance;
+                    if (later.Distance < needed)
+                        return true;
+                }
+            }
+            return false;
         }
 
         public static StageContent Build(DifficultyParams p, StageRandom rng, float stretch, Arena arena, PlayerModel target, bool solo = false)
@@ -116,14 +149,14 @@ namespace MarkSlash.Stages
                     var symbol = p.newSymbols[introIndex % p.newSymbols.Length];
                     introIndex++;
                     introLeft--;
-                    layout.Single(new[] { symbol }, EnemyKind.Normal, EnemyMotion.Steady, p.speedJitter);
+                    layout.Single(new[] { symbol }, EnemyKind.Normal, EnemyMotion.Steady, p.speedJitter, true);
                     made++;
                     continue;
                 }
                 if (armoredIntroLeft > 0)
                 {
                     armoredIntroLeft--;
-                    layout.Single(layout.ArmorPlates(), EnemyKind.Armored, EnemyMotion.Steady, 0f);
+                    layout.Single(layout.ArmorPlates(), EnemyKind.Armored, EnemyMotion.Steady, 0f, true);
                     made++;
                     continue;
                 }
@@ -194,11 +227,13 @@ namespace MarkSlash.Stages
                 Cursor = StartDelay + _spawnDistance / p.speed;
             }
 
-            public void Single(SymbolId[] symbols, EnemyKind kind, EnemyMotion motion, float spread)
+            // An introduction (the first of a new symbol or of armored enemies) keeps the spacing
+            // from before DifficultyModel.Pace, so there is time to take in what is new.
+            public void Single(SymbolId[] symbols, EnemyKind kind, EnemyMotion motion, float spread, bool intro = false)
             {
                 float angle = PickAngles(new[] { Cursor }, false)[0];
                 Add(Cursor, symbols, angle, kind, motion, spread);
-                Advance(Cursor, symbols.Length);
+                Advance(Cursor, symbols.Length, intro ? DifficultyModel.Pace : 1f);
             }
 
             public int Group(int size)
@@ -295,9 +330,9 @@ namespace MarkSlash.Stages
 
             float Spread => MathF.Max(_p.speedJitter, _p.speedSpread);
 
-            void Advance(float arrival, int strokes)
+            void Advance(float arrival, int strokes, float slower = 1f)
             {
-                Cursor = arrival + strokes * _gap * _rng.Range(0.85f, 1.15f);
+                Cursor = arrival + strokes * _gap * slower * _rng.Range(0.85f, 1.15f);
             }
 
             EnemyMotion PickMotion()
@@ -337,7 +372,8 @@ namespace MarkSlash.Stages
             }
 
             // Smallest angle to the last few angles, to anything already placed that arrives close
-            // to the same time, and to the earlier members of the same beat.
+            // to the same time, and to the earlier members of the same beat. The further apart in
+            // time, the less angle is needed, so dense stages still find room.
             float Clearance(float angle, float arrival, float[] beat, float[] beatArrivals, int index)
             {
                 float gap = 180f;
@@ -348,13 +384,15 @@ namespace MarkSlash.Stages
                 }
                 for (int i = 0; i < Spawns.Count; i++)
                 {
-                    if (MathF.Abs(_arrivals[i] - arrival) < NearArrival)
-                        gap = MathF.Min(gap, AngleGap(angle, Spawns[i].angle));
+                    float apart = MathF.Abs(_arrivals[i] - arrival);
+                    if (apart < NearArrival)
+                        gap = MathF.Min(gap, AngleGap(angle, Spawns[i].angle) + MinAngleGap * apart / NearArrival);
                 }
                 for (int i = 0; i < index; i++)
                 {
-                    if (MathF.Abs(beatArrivals[i] - arrival) < NearArrival)
-                        gap = MathF.Min(gap, AngleGap(angle, beat[i]));
+                    float apart = MathF.Abs(beatArrivals[i] - arrival);
+                    if (apart < NearArrival)
+                        gap = MathF.Min(gap, AngleGap(angle, beat[i]) + MinAngleGap * apart / NearArrival);
                 }
                 return gap;
             }

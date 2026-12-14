@@ -38,15 +38,16 @@ namespace MarkSlash.Stages
     }
 
     // Growth past the last fixed stage: per-stage increase and an upper limit for each value.
+    // Counts and spacing follow DifficultyModel.Pace, like the curves for stages 1-100.
     [Serializable]
     public class EndlessRules
     {
-        public float enemyCountPerStage = 0.1f;
-        public float enemyCountMax = 54f;
+        public float enemyCountPerStage = 0.1f * DifficultyModel.Pace;
+        public float enemyCountMax = 54f * DifficultyModel.Pace;
         public float speedPerStage = 0.003f;
         public float speedMax = 2.2f;
-        public float groupIntervalPerStage = -0.002f;
-        public float groupIntervalMin = 1.0f;
+        public float groupIntervalPerStage = -0.002f / DifficultyModel.Pace;
+        public float groupIntervalMin = 1.0f / DifficultyModel.Pace;
         public float multiSymbolRatioPerStage = 0.002f;
         public float multiSymbolRatioMax = 0.55f;
         public float maxSymbolsPerEnemyPerStage = 0.005f;
@@ -57,10 +58,10 @@ namespace MarkSlash.Stages
         public float bossSpeedMax = 0.6f;
         public float summonCyclePerStage = -0.01f;
         public float summonCycleMin = 4f;
-        public float summonCountPerStage = 0.01f;
-        public float summonCountMax = 4f;
-        public float strokeBudgetPerStage = -0.001f;
-        public float strokeBudgetMin = 1.15f;
+        public float summonCountPerStage = 0.01f * DifficultyModel.Pace;
+        public float summonCountMax = 4f * DifficultyModel.Pace;
+        public float strokeBudgetPerStage = -0.001f / DifficultyModel.Pace;
+        public float strokeBudgetMin = 1.15f / DifficultyModel.Pace;
         public float speedSpreadPerStage = 0.001f;
         public float speedSpreadMax = 0.45f;
         public float rushRatioPerStage = 0.001f;
@@ -114,10 +115,44 @@ namespace MarkSlash.Stages
         public const int BossEvery = 10;
         public const int RecentStages = 4;
 
+        // How many times more often enemies come than in the first tuning: enemy counts (and boss
+        // summons) are multiplied by it, and the time between them (and the stroke time the
+        // stages are laid out for) divided by it, so a stage lasts about as long as before.
+        // PlayerModel follows it too, so the stages stay fair for a player who keeps up.
+        public const float Pace = 2.5f;
+
         public static bool IsBossStage(int stage) => stage > 0 && stage % BossEvery == 0;
 
         // Default curve keys as (stage, value). Values between keys are linear.
         public static IReadOnlyList<(float stage, float value)> DefaultKeys(DifficultyCurve curve)
+        {
+            var keys = BaseKeys(curve);
+            float scale = PaceScale(curve);
+            if (scale == 1f)
+                return keys;
+            var paced = new (float stage, float value)[keys.Count];
+            for (int i = 0; i < keys.Count; i++)
+                paced[i] = (keys[i].stage, keys[i].value * scale);
+            return paced;
+        }
+
+        static float PaceScale(DifficultyCurve curve)
+        {
+            switch (curve)
+            {
+                case DifficultyCurve.EnemyCount:
+                case DifficultyCurve.SummonCount:
+                    return Pace;
+                case DifficultyCurve.GroupInterval:
+                case DifficultyCurve.StrokeBudget:
+                    return 1f / Pace;
+                default:
+                    return 1f;
+            }
+        }
+
+        // The first tuning, before Pace.
+        static IReadOnlyList<(float stage, float value)> BaseKeys(DifficultyCurve curve)
         {
             switch (curve)
             {

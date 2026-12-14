@@ -13,168 +13,408 @@ MonoBehaviour:
   m_Name: Stage024
   m_EditorClassIdentifier: MarkSlash.Runtime::MarkSlash.Stages.StageData
   handTuned: 0
-  generatedFingerprint: 015bb0db417745db
+  generatedFingerprint: b601296f483cb4e3
   spawns:
   - time: 0.5
+    symbols: 020000000100000004000000
+    angle: 235.3
+    speed: 0.72
+    kind: 1
+    motion: 0
+  - time: 0.69
     symbols: 02000000
     angle: 300.5
-    speed: 1.28
+    speed: 1.35
     kind: 0
     motion: 0
-  - time: 0.76
-    symbols: 0700000003000000
-    angle: 59.1
-    speed: 0.91
-    kind: 0
-    motion: 0
-  - time: 1.48
+  - time: 1.94
     symbols: 02000000
     angle: 50.7
-    speed: 1.46
+    speed: 1.62
     kind: 0
     motion: 0
-  - time: 1.7
-    symbols: 00000000
-    angle: 239.1
-    speed: 0.96
-    kind: 0
-    motion: 1
-  - time: 3.52
-    symbols: 02000000
-    angle: 173.7
-    speed: 1.81
-    kind: 0
-    motion: 1
-  - time: 6.63
-    symbols: 01000000
-    angle: 301.2
-    speed: 1.29
-    kind: 0
-    motion: 0
-  - time: 7.93
+  - time: 2.46
     symbols: 0700000004000000
     angle: 215
     speed: 1.1
     kind: 0
     motion: 0
-  - time: 8.12
-    symbols: 0600000007000000
-    angle: 282.5
-    speed: 0.77
+  - time: 2.76
+    symbols: 01000000
+    angle: 301.2
+    speed: 1.29
     kind: 0
     motion: 0
-  - time: 8.68
-    symbols: 06000000
-    angle: 149.3
-    speed: 1.39
+  - time: 2.97
+    symbols: 0700000003000000
+    angle: 59.1
+    speed: 1.53
     kind: 0
     motion: 0
-  - time: 10.14
-    symbols: 020000000100000004000000
-    angle: 235.3
-    speed: 0.71
-    kind: 1
-    motion: 0
-  - time: 10.63
-    symbols: 06000000
-    angle: 95
-    speed: 1.07
+  - time: 3.3
+    symbols: 02000000
+    angle: 173.7
+    speed: 1.81
     kind: 0
-    motion: 0
-  - time: 10.98
+    motion: 1
+  - time: 3.74
     symbols: 06000000
     angle: 335
     speed: 1.11
     kind: 0
     motion: 0
-  - time: 19.6
-    symbols: 07000000
-    angle: 89.5
-    speed: 1.07
+  - time: 3.93
+    symbols: 00000000
+    angle: 239.1
+    speed: 1.74
+    kind: 0
+    motion: 1
+  - time: 3.93
+    symbols: 06000000
+    angle: 149.3
+    speed: 1.39
     kind: 0
     motion: 0
-  - time: 19.7
+  - time: 4.25
     symbols: 070000000100000000000000
     angle: 150.9
     speed: 0.72
     kind: 1
     motion: 0
-  - time: 20.77
+  - time: 6.38
+    symbols: 06000000
+    angle: 95
+    speed: 1.56
+    kind: 0
+    motion: 0
+  - time: 6.41
+    symbols: 0600000007000000
+    angle: 282.5
+    speed: 1.46
+    kind: 0
+    motion: 0
+  - time: 7.56
+    symbols: 07000000
+    angle: 89.5
+    speed: 1.14
+    kind: 0
+    motion: 0
+  - time: 8.15
     symbols: 07000000
     angle: 330.1
     speed: 1.22
     kind: 0
     motion: 0
-  - time: 21.59
-    symbols: 02000000
-    angle: 268.9
-    speed: 1.07
-    kind: 0
-    motion: 0
-  - time: 23.55
-    symbols: 07000000
-    angle: 206
-    speed: 1.83
-    kind: 0
-    motion: 0
-  - time: 23.93
-    symbols: 0300000007000000
-    angle: 90.5
-    speed: 0.75
-    kind: 0
-    motion: 0
-  - time: 25.68
-    symbols: 04000000
-    angle: 23.7
-    speed: 1.48
-    kind: 0
-    motion: 0
-  - time: 30.06
-    symbols: 0300000005000000
-    angle: 279.5
-    speed: 0.76
-    kind: 0
-    motion: 0
-  - time: 31.62
-    symbols: 07000000
-    angle: 58.4
-    speed: 1.15
-    kind: 0
-    motion: 0
-  - time: 34.86
+  - time: 10.31
     symbols: 000000000700000003000000
     angle: 54.2
     speed: 0.72
     kind: 1
     motion: 0
-  - time: 36.33
+  - time: 10.93
+    symbols: 07000000
+    angle: 206
+    speed: 1.83
+    kind: 0
+    motion: 0
+  - time: 10.99
+    symbols: 04000000
+    angle: 23.7
+    speed: 1.48
+    kind: 0
+    motion: 0
+  - time: 11.15
+    symbols: 0300000007000000
+    angle: 90.5
+    speed: 1.17
+    kind: 0
+    motion: 0
+  - time: 11.19
+    symbols: 02000000
+    angle: 268.9
+    speed: 1.67
+    kind: 0
+    motion: 0
+  - time: 12.18
+    symbols: 07000000
+    angle: 58.4
+    speed: 1.15
+    kind: 0
+    motion: 0
+  - time: 16
     symbols: 04000000
     angle: 141.4
     speed: 1.81
     kind: 0
     motion: 0
-  - time: 39.45
+  - time: 16.02
+    symbols: 0300000005000000
+    angle: 279.5
+    speed: 1.64
+    kind: 0
+    motion: 0
+  - time: 16.44
     symbols: 07000000
     angle: 132.1
     speed: 1.23
     kind: 0
     motion: 1
-  - time: 41.46
+  - time: 17.64
     symbols: 00000000
     angle: 5.2
     speed: 1.61
     kind: 0
     motion: 0
-  - time: 45.04
-    symbols: 01000000
-    angle: 222.7
+  - time: 17.64
+    symbols: 0200000006000000
+    angle: 209.3
     speed: 1.17
     kind: 0
     motion: 0
-  - time: 49.41
+  - time: 20.2
+    symbols: 050000000700000003000000
+    angle: 14.7
+    speed: 0.72
+    kind: 1
+    motion: 0
+  - time: 20.71
+    symbols: 06000000
+    angle: 126.3
+    speed: 1.18
+    kind: 0
+    motion: 0
+  - time: 21.18
+    symbols: 07000000
+    angle: 204.2
+    speed: 1.35
+    kind: 0
+    motion: 0
+  - time: 21.44
+    symbols: 0100000007000000
+    angle: 77.4
+    speed: 1.67
+    kind: 0
+    motion: 0
+  - time: 22.81
     symbols: 02000000
-    angle: 35.4
+    angle: 15.7
+    speed: 1.43
+    kind: 0
+    motion: 0
+  - time: 23.13
+    symbols: 06000000
+    angle: 256
+    speed: 1.64
+    kind: 0
+    motion: 0
+  - time: 25.13
+    symbols: 07000000
+    angle: 69.8
+    speed: 1.54
+    kind: 0
+    motion: 0
+  - time: 25.88
+    symbols: 03000000
+    angle: 244.5
+    speed: 1.51
+    kind: 0
+    motion: 0
+  - time: 26.21
+    symbols: 07000000
+    angle: 179.1
+    speed: 1.84
+    kind: 0
+    motion: 0
+  - time: 26.41
+    symbols: 07000000
+    angle: 307.5
+    speed: 1.91
+    kind: 0
+    motion: 0
+  - time: 27.36
+    symbols: 02000000
+    angle: 106.7
+    speed: 1.74
+    kind: 0
+    motion: 0
+  - time: 27.82
+    symbols: 03000000
+    angle: 319.4
+    speed: 1.7
+    kind: 0
+    motion: 0
+  - time: 28.24
+    symbols: 04000000
+    angle: 50.5
+    speed: 1.29
+    kind: 0
+    motion: 0
+  - time: 30.18
+    symbols: 00000000
+    angle: 49
+    speed: 1.08
+    kind: 0
+    motion: 0
+  - time: 30.41
+    symbols: 04000000
+    angle: 166
+    speed: 1.78
+    kind: 0
+    motion: 0
+  - time: 30.78
+    symbols: 04000000
+    angle: 283
+    speed: 1.65
+    kind: 0
+    motion: 1
+  - time: 31.16
+    symbols: 0300000007000000
+    angle: 220.7
+    speed: 1.76
+    kind: 0
+    motion: 0
+  - time: 31.39
+    symbols: 07000000
+    angle: 351.6
+    speed: 1.32
+    kind: 0
+    motion: 0
+  - time: 32.04
+    symbols: 0300000002000000
+    angle: 155.6
+    speed: 1.67
+    kind: 0
+    motion: 0
+  - time: 33.32
+    symbols: 07000000
+    angle: 197.1
+    speed: 1.17
+    kind: 0
+    motion: 0
+  - time: 34.47
+    symbols: 05000000
+    angle: 316.2
+    speed: 1.61
+    kind: 0
+    motion: 0
+  - time: 34.48
+    symbols: 07000000
+    angle: 5.5
+    speed: 1.78
+    kind: 0
+    motion: 0
+  - time: 35.1
+    symbols: 02000000
+    angle: 124.4
+    speed: 1.61
+    kind: 0
+    motion: 0
+  - time: 36.32
+    symbols: 07000000
+    angle: 184.6
+    speed: 1.36
+    kind: 0
+    motion: 0
+  - time: 36.5
+    symbols: 06000000
+    angle: 137.7
+    speed: 1.51
+    kind: 0
+    motion: 0
+  - time: 36.65
+    symbols: 03000000
+    angle: 79
+    speed: 1.46
+    kind: 0
+    motion: 1
+  - time: 36.78
+    symbols: 07000000
+    angle: 64.9
+    speed: 1.45
+    kind: 0
+    motion: 0
+  - time: 37.03
+    symbols: 03000000
+    angle: 259
+    speed: 1.82
+    kind: 0
+    motion: 0
+  - time: 37.87
+    symbols: 05000000
+    angle: 308.7
+    speed: 1.56
+    kind: 0
+    motion: 0
+  - time: 39.26
+    symbols: 070000000500000002000000
+    angle: 40.9
+    speed: 0.72
+    kind: 1
+    motion: 0
+  - time: 39.9
+    symbols: 02000000
+    angle: 298
+    speed: 1.18
+    kind: 0
+    motion: 1
+  - time: 40.14
+    symbols: 0200000000000000
+    angle: 118
     speed: 1.75
+    kind: 0
+    motion: 0
+  - time: 40.4
+    symbols: 07000000
+    angle: 231.6
+    speed: 1.38
+    kind: 0
+    motion: 0
+  - time: 41.21
+    symbols: 0300000004000000
+    angle: 186.1
+    speed: 1.32
+    kind: 0
+    motion: 0
+  - time: 41.82
+    symbols: 04000000
+    angle: 125.2
+    speed: 1.32
+    kind: 0
+    motion: 1
+  - time: 42.98
+    symbols: 06000000
+    angle: 333.1
+    speed: 1.23
+    kind: 0
+    motion: 0
+  - time: 43.39
+    symbols: 07000000
+    angle: 39.2
+    speed: 1.53
+    kind: 0
+    motion: 0
+  - time: 43.49
+    symbols: 06000000
+    angle: 209.7
+    speed: 1.31
+    kind: 0
+    motion: 0
+  - time: 45.18
+    symbols: 06000000
+    angle: 0.4
+    speed: 1.05
+    kind: 0
+    motion: 0
+  - time: 45.73
+    symbols: 04000000
+    angle: 122.6
+    speed: 1.82
+    kind: 0
+    motion: 1
+  - time: 46.55
+    symbols: 02000000
+    angle: 101
+    speed: 1.92
     kind: 0
     motion: 0
   boss:

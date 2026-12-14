@@ -172,7 +172,7 @@ namespace MarkSlash.Tests
             return spawns.Count(s => s.SymbolCount > 1) / (float)spawns.Count;
         }
 
-        // The pass mark for "can be cleared": PlayerModel.Reference (one stroke every 1.0 s, 0.3 s
+        // The pass mark for "can be cleared": PlayerModel.Reference (one stroke every 0.4 s, 0.3 s
         // to react once an enemy is on screen, no benefit from the slow-down while drawing, 9:16
         // view) clears every stage without taking a single hit.
         [Test]
@@ -317,21 +317,29 @@ namespace MarkSlash.Tests
             }
         }
 
-        // No two enemies arrive at the same spot at the same time, which would hide one behind the other.
+        // No enemy hides behind another: when one reaches the hero, any other at nearly the same
+        // angle that comes after it is still more than the two radii further out.
         [Test]
         public void EnemiesDoNotOverlapOnArrival()
         {
             var arena = Arena.Reference;
             foreach (var (n, content) in Stages())
             {
-                var arrivals = content.Spawns.Select(s => (s.angle, at: s.time + Approach.TravelTime(s, arena.SpawnDistance, 0f))).ToList();
-                for (int i = 0; i < arrivals.Count; i++)
+                var spawns = content.Spawns;
+                var arrivals = spawns.Select(s => s.time + Approach.TravelTime(s, arena.SpawnDistance, 0f)).ToList();
+                for (int i = 0; i < spawns.Count; i++)
                 {
-                    for (int j = i + 1; j < arrivals.Count; j++)
+                    for (int j = 0; j < spawns.Count; j++)
                     {
-                        float gap = UnityEngine.Mathf.Abs(UnityEngine.Mathf.DeltaAngle(arrivals[i].angle, arrivals[j].angle));
-                        if (gap < 20f)
-                            Assert.Greater(UnityEngine.Mathf.Abs(arrivals[i].at - arrivals[j].at), 1f, $"stage {n}: enemies {i} and {j} overlap");
+                        if (i == j || arrivals[j] < arrivals[i])
+                            continue;
+                        float gap = UnityEngine.Mathf.Abs(UnityEngine.Mathf.DeltaAngle(spawns[i].angle, spawns[j].angle));
+                        if (gap >= 20f)
+                            continue;
+                        var later = Approach.Start(spawns[j], arena.SpawnDistance);
+                        later.Advance(UnityEngine.Mathf.Max(0f, arrivals[i] - spawns[j].time));
+                        float apart = arena.RadiusOf(spawns[i].kind) + arena.RadiusOf(spawns[j].kind);
+                        Assert.Greater(later.Distance, apart, $"stage {n}: enemy {j} is behind enemy {i} ({gap:0} deg apart)");
                     }
                 }
             }
@@ -359,14 +367,14 @@ namespace MarkSlash.Tests
 
             for (int b = 1; b < blocks.Count; b++)
                 Assert.LessOrEqual(blocks[b], blocks[b - 1] * 1.03f, $"stages {b * 10 + 1}-{b * 10 + 10} are easier than the ten before");
-            // The first ten trade wide spacing for a steady stream, so they are measured at about
-            // 2.4 s; the last ten sit close to what the generator's target player can do.
+            // The first ten trade wide spacing for a steady stream, so they leave far more room
+            // than the last ten, which sit close to what the generator's target player can do.
             Assert.Less(blocks[9], blocks[0] * 0.6f, "the last ten stages are much harder than the first ten");
-            Assert.Less(blocks[9], 1.3f, "the last ten stages leave little room");
+            Assert.Less(blocks[9], 1.4f / DifficultyModel.Pace, "the last ten stages leave little room");
             Assert.Less(blocks[9], blocks[4], "the last ten stages are harder than the middle");
 
             // Early stages forgive a slow player; late stages do not.
-            var beginner = new PlayerModel(1.6f, 0.4f);
+            var beginner = new PlayerModel(1.6f / DifficultyModel.Pace, 0.4f);
             for (int n = 1; n <= 10; n++)
                 Assert.IsTrue(StageSimulator.Simulate(_db.Get(n).ToContent(), beginner, arena).Flawless, $"stage {n} with {beginner}");
             int lateFailures = Enumerable.Range(91, 10).Count(n => !StageSimulator.Simulate(_db.Get(n).ToContent(), beginner, arena).cleared);
@@ -386,8 +394,8 @@ namespace MarkSlash.Tests
             }
         }
 
-        // Stages 1-10 keep enemies coming: plenty of them, arriving about every second and a
-        // bit, several within the first ten seconds of play.
+        // Stages 1-10 keep enemies coming: plenty of them, arriving about twice a second, several
+        // within the first ten seconds of play (a new symbol's first few come at a gentler pace).
         [Test]
         public void EarlyStagesKeepEnemiesComing()
         {
@@ -400,12 +408,12 @@ namespace MarkSlash.Tests
                 int firstTen = FirstSeen(content).Count(t => t <= 10f);
                 report.AppendLine($"Stage {n,2}: {content.Spawns.Count} enemies, one every {meanGap:0.00}s, {firstTen} in the first 10 s");
                 if (n % 10 != 0)
-                    Assert.GreaterOrEqual(content.Spawns.Count, 14, $"stage {n}");
-                Assert.LessOrEqual(meanGap, 1.6f, $"stage {n}");
-                Assert.GreaterOrEqual(firstTen, 5, $"stage {n}");
+                    Assert.GreaterOrEqual(content.Spawns.Count, 35, $"stage {n}");
+                Assert.LessOrEqual(meanGap, 0.64f, $"stage {n}");
+                Assert.GreaterOrEqual(firstTen, 8, $"stage {n}");
             }
             TestContext.WriteLine(report.ToString());
-            Assert.GreaterOrEqual(_db.Get(1).ToContent().Spawns.Count, 14, "stage 1 has more than twice the five enemies it used to");
+            Assert.GreaterOrEqual(_db.Get(1).ToContent().Spawns.Count, 35, "stage 1 has more than twice the fourteen enemies it had before the pace went up");
         }
 
         // From around stage 20 enemies differ in pace: some rush, some swoop, waves come from all

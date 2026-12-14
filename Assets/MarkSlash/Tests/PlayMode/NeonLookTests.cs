@@ -400,6 +400,64 @@ namespace MarkSlash.Tests
             yield return null;
         }
 
+        // Real play of the densest stages since the pace went up (DifficultyModel.Pace): a quick
+        // player strikes the most urgent enemy every 0.6 s while frame times, particles and the
+        // number of enemies on screen are recorded. Editor frame times, as above.
+        [UnityTest]
+        public IEnumerator DenseStagesStayWellUnderAFrame([Values(100, 300)] int stage)
+        {
+            yield return LoadMain();
+            _game.LoadStage(stage);
+            Assert.AreEqual(GameState.Playing, _game.State);
+            int vsync = QualitySettings.vSyncCount, target = Application.targetFrameRate;
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = -1;
+            var player = _game.StartCoroutine(StrikeMostUrgent(0.6f));
+            Benchmark.Result result = default;
+            try
+            {
+                yield return Benchmark.Watch(_game, 45f, r => result = r);
+            }
+            finally
+            {
+                _game.StopCoroutine(player);
+                QualitySettings.vSyncCount = vsync;
+                Application.targetFrameRate = target;
+            }
+            var line = $"stage {stage} ({_game.State}, HP {_game.Hp}) editor {Screen.width}x{Screen.height} {SystemInfo.graphicsDeviceName}: {result}";
+            TestContext.WriteLine(line);
+            File.WriteAllText(Path.Combine(Screenshots.Directory, $"benchmark_stage{stage}_editor.txt"), line + "\n");
+            Assert.Greater(result.PeakEnemies, 6, "a crowded screen was measured");
+            Assert.Less(result.P95Ms, 16.6f, "95% of frames inside one 60 Hz frame");
+            int cap = UnityEngine.Object.FindObjectsByType<ParticleSystem>(FindObjectsInactive.Include).Sum(p => p.main.maxParticles);
+            Assert.LessOrEqual(result.PeakParticles, cap);
+        }
+
+        IEnumerator StrikeMostUrgent(float interval)
+        {
+            while (_game != null && _game.State == GameState.Playing)
+            {
+                yield return new WaitForSeconds(interval);
+                Enemy target = null;
+                float best = float.MaxValue;
+                foreach (var e in _game.Enemies)
+                {
+                    if (e == null || e.Distance > 7.5f)
+                        continue;
+                    float slack = e.TimeToReach(_game.Hero.Radius + e.Radius) - e.Remaining.Count;
+                    if (slack < best)
+                    {
+                        best = slack;
+                        target = e;
+                    }
+                }
+                if (target != null)
+                    _game.StrikeSymbol(target.Symbol);
+                else if (_game.CurrentBoss != null && _game.CurrentBoss.Hp > 0)
+                    _game.StrikeSymbol(_game.CurrentBoss.Symbol);
+            }
+        }
+
         // The busiest moment: twelve enemies of every kind cut down together, over and over, with
         // the glow on. Frame times are those of the editor, which is slower than a player build.
         [UnityTest]

@@ -113,13 +113,48 @@ namespace MarkSlash.Tests
 
         // A stage too crowded for any seed at normal spacing is widened until it passes, instead
         // of being used unchecked.
+        // Enemies come Pace times as often as in the first tuning: counts up, spacing and the
+        // stroke time the stages are laid out for down, and the simulated players keep up.
+        [Test]
+        public void PaceScalesCountsSpacingAndThePlayers()
+        {
+            const float pace = DifficultyModel.Pace;
+            Assert.That(pace, Is.InRange(2f, 3f));
+            Assert.AreEqual(16f * pace, DifficultyModel.EvaluateDefault(DifficultyCurve.EnemyCount, 1f), 1e-4f);
+            Assert.AreEqual(46f * pace, DifficultyModel.EvaluateDefault(DifficultyCurve.EnemyCount, 100f), 1e-4f);
+            Assert.AreEqual(1.45f / pace, DifficultyModel.EvaluateDefault(DifficultyCurve.GroupInterval, 1f), 1e-4f);
+            Assert.AreEqual(1.05f / pace, DifficultyModel.EvaluateDefault(DifficultyCurve.GroupInterval, 100f), 1e-4f);
+            Assert.AreEqual(1.7f / pace, DifficultyModel.EvaluateDefault(DifficultyCurve.StrokeBudget, 1f), 1e-4f);
+            Assert.AreEqual(1.15f / pace, DifficultyModel.EvaluateDefault(DifficultyCurve.StrokeBudget, 100f), 1e-4f);
+            Assert.AreEqual(3f * pace, DifficultyModel.EvaluateDefault(DifficultyCurve.SummonCount, 100f), 1e-4f);
+            Assert.AreEqual(2.0f, DifficultyModel.EvaluateDefault(DifficultyCurve.Speed, 100f), 1e-4f, "enemies do not move faster");
+            Assert.AreEqual(1.0f / pace, PlayerModel.Reference.strokeTime, 1e-4f);
+            Assert.AreEqual(1.15f / pace, PlayerModel.GeneratorTarget.strokeTime, 1e-4f);
+            var rules = new EndlessRules();
+            Assert.AreEqual(54f * pace, rules.enemyCountMax, 1e-4f);
+            Assert.AreEqual(1.15f / pace, rules.strokeBudgetMin, 1e-4f);
+
+            // Measured on the stages themselves: an enemy reaches the hero about every 0.6 s
+            // (it was about every 1.5 s before).
+            var arena = Arena.Reference;
+            var gaps = new List<float>();
+            foreach (int n in new[] { 5, 25, 45, 65, 85, 99, 105, 155, 305 })
+            {
+                var arrivals = Endless(n).Spawns.Select(s => s.time + Approach.TravelTime(s, arena.SpawnDistance, 0f)).OrderBy(t => t).ToList();
+                gaps.Add((arrivals[arrivals.Count - 1] - arrivals[0]) / (arrivals.Count - 1));
+            }
+            TestContext.WriteLine("Mean gap between arrivals: " + string.Join(", ", gaps.Select(g => g.ToString("0.00"))));
+            Assert.Less(gaps.Average(), 0.75f);
+            Assert.Greater(gaps.Average(), 0.4f, "not so dense that it becomes a wall");
+        }
+
         [Test]
         public void CrowdedStageIsWidenedUntilItIsFair()
         {
             var p = new DifficultyParams
             {
                 stage = 4242,
-                enemyCount = 24,
+                enemyCount = Mathf.RoundToInt(24 * DifficultyModel.Pace),
                 speed = 2.4f,
                 speedJitter = 0.1f,
                 groupInterval = 0.02f,
@@ -129,7 +164,7 @@ namespace MarkSlash.Tests
                 symbols = (SymbolId[])System.Enum.GetValues(typeof(SymbolId)),
                 newSymbols = new SymbolId[0],
                 recentSymbols = new SymbolId[0],
-                strokeBudget = 1.0f,
+                strokeBudget = 1.0f / DifficultyModel.Pace,
             };
             var content = StageGenerator.Generate(p, Arena.Reference, PlayerModel.GeneratorTarget, out int attempts);
             TestContext.WriteLine($"attempts {attempts}");
@@ -417,19 +452,14 @@ namespace MarkSlash.Tests
         [Test]
         public void SimulatorDetectsAnUnfairStage()
         {
-            // Four different symbols arriving together from four sides cannot all be drawn in time.
-            var spawns = new[]
-            {
-                new SpawnEntry(0f, SymbolId.V, 0f, 3f),
-                new SpawnEntry(0f, SymbolId.Z, 90f, 3f),
-                new SpawnEntry(0f, SymbolId.Circle, 180f, 3f),
-                new SpawnEntry(0f, SymbolId.Caret, 270f, 3f),
-            };
+            // Eight different symbols arriving together from all around cannot all be drawn in time.
+            var spawns = ((SymbolId[])System.Enum.GetValues(typeof(SymbolId)))
+                .Select((symbol, i) => new SpawnEntry(0f, symbol, i * 45f, 3f)).ToArray();
             var result = StageSimulator.Simulate(new StageContent(spawns, null), PlayerModel.Reference, Arena.Reference);
             Assert.IsFalse(result.Flawless);
             Assert.Greater(result.hits, 0);
 
-            // The same four, one symbol each and well apart, are easy.
+            // The same eight, one symbol each and well apart, are easy.
             var spaced = spawns.Select((s, i) => new SpawnEntry(i * 4f, s.symbols, s.angle, 1f));
             Assert.IsTrue(StageSimulator.Simulate(new StageContent(spaced, null), PlayerModel.Reference, Arena.Reference).Flawless);
         }

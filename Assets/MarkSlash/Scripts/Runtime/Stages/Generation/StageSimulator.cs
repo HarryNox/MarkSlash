@@ -19,10 +19,11 @@ namespace MarkSlash.Stages
         }
 
         // The pass mark for every stage: every stage must be cleared without damage by this player.
-        public static PlayerModel Reference => new PlayerModel(1.0f, 0.3f);
+        // Strokes get faster with DifficultyModel.Pace; the reaction time does not.
+        public static PlayerModel Reference => new PlayerModel(1.0f / DifficultyModel.Pace, 0.3f);
 
         // What the generator aims for, slower than Reference to leave headroom.
-        public static PlayerModel GeneratorTarget => new PlayerModel(1.15f, 0.3f);
+        public static PlayerModel GeneratorTarget => new PlayerModel(1.15f / DifficultyModel.Pace, 0.3f);
 
         public override string ToString() => $"{strokeTime:0.00}s/stroke, {reactionTime:0.00}s reaction";
     }

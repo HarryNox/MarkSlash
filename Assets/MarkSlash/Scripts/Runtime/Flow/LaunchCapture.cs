@@ -13,6 +13,7 @@ namespace MarkSlash.Flow
     //   -captureScreenshot <png> -quitAfter <seconds>   saves the screen and quits
     //   -demoStage <n>                                  plays stage n first (a simple player draws)
     //   -benchmark <seconds> [-benchmarkLog <file>]     measures frame times in the busiest scene
+    //   -benchmarkStage <n>                             with -benchmark: measures real play of stage n
     // The demo and the benchmark use a save file of their own, so the real one is not touched.
     public class LaunchCapture : MonoBehaviour
     {
@@ -21,6 +22,7 @@ namespace MarkSlash.Flow
         int _demoStage;
         float _benchmark;
         string _benchmarkLog;
+        int _benchmarkStage;
 
 #if UNITY_STANDALONE && !UNITY_EDITOR
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -29,7 +31,7 @@ namespace MarkSlash.Flow
             var args = System.Environment.GetCommandLineArgs();
             string path = null, log = null;
             float delay = 3f, benchmark = 0f;
-            int stage = 0;
+            int stage = 0, benchmarkStage = 0;
             var c = CultureInfo.InvariantCulture;
             for (int i = 0; i + 1 < args.Length; i++)
             {
@@ -41,6 +43,7 @@ namespace MarkSlash.Flow
                     case "-demoStage": int.TryParse(next, NumberStyles.Integer, c, out stage); break;
                     case "-benchmark": float.TryParse(next, NumberStyles.Float, c, out benchmark); break;
                     case "-benchmarkLog": log = next; break;
+                    case "-benchmarkStage": int.TryParse(next, NumberStyles.Integer, c, out benchmarkStage); break;
                 }
             }
             if (string.IsNullOrEmpty(path) && benchmark <= 0f)
@@ -54,13 +57,18 @@ namespace MarkSlash.Flow
             capture._demoStage = stage;
             capture._benchmark = benchmark;
             capture._benchmarkLog = log;
+            capture._benchmarkStage = benchmarkStage;
         }
 #endif
 
         IEnumerator Start()
         {
             float started = Time.unscaledTime;
-            if (_benchmark > 0f)
+            if (_benchmark > 0f && _benchmarkStage > 0)
+            {
+                yield return RunStageBenchmark();
+            }
+            else if (_benchmark > 0f)
             {
                 yield return RunBenchmark();
             }
@@ -70,7 +78,7 @@ namespace MarkSlash.Flow
                 SceneFlow.LoadGame(_demoStage);
                 while (SceneFlow.IsLoading)
                     yield return null;
-                StartCoroutine(PlayDemo());
+                StartCoroutine(PlayDemo(0.9f));
             }
 
             if (!string.IsNullOrEmpty(_path) && _benchmark <= 0f)
@@ -101,13 +109,13 @@ namespace MarkSlash.Flow
             PlayerProgress.Current = progress;
         }
 
-        // Draws the next symbol of whichever enemy is closest to hitting the hero, once a second.
-        IEnumerator PlayDemo()
+        // Draws the next symbol of whichever enemy is closest to hitting the hero, every interval seconds.
+        IEnumerator PlayDemo(float interval)
         {
             var game = FindAnyObjectByType<GameController>();
             while (game != null && (game.State == GameState.Playing || game.State == GameState.Tutorial))
             {
-                yield return new WaitForSeconds(0.9f);
+                yield return new WaitForSeconds(interval);
                 Enemy target = null;
                 float best = float.MaxValue;
                 foreach (var e in game.Enemies)
@@ -126,6 +134,39 @@ namespace MarkSlash.Flow
                 else if (game.CurrentBoss != null && game.CurrentBoss.Hp > 0)
                     game.StrikeSymbol(game.CurrentBoss.Symbol);
             }
+        }
+
+        // A real stage, played by the demo player at about the pace the stages are laid out
+        // for, with vSync and the frame rate cap off.
+        IEnumerator RunStageBenchmark()
+        {
+            UseScratchSave(_benchmarkStage);
+            SceneFlow.LoadGame(_benchmarkStage);
+            while (SceneFlow.IsLoading)
+                yield return null;
+            yield return null;
+            var game = FindAnyObjectByType<GameController>();
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = -1;
+            StartCoroutine(PlayDemo(0.4f));
+            if (!string.IsNullOrEmpty(_path))
+                StartCoroutine(CaptureAfter(_benchmark * 0.5f));
+
+            Benchmark.Result result = default;
+            yield return Benchmark.Watch(game, _benchmark, r => result = r);
+            string state = game != null ? game.State.ToString() : "none";
+            string line = $"MarkSlash benchmark: stage {_benchmarkStage} ({state}) {Screen.width}x{Screen.height} {SystemInfo.graphicsDeviceName}: {result}";
+            Debug.Log(line);
+            if (!string.IsNullOrEmpty(_benchmarkLog))
+                File.WriteAllText(_benchmarkLog, line + "\n");
+            yield return new WaitForSecondsRealtime(0.5f);
+        }
+
+        IEnumerator CaptureAfter(float seconds)
+        {
+            yield return new WaitForSecondsRealtime(seconds);
+            yield return new WaitForEndOfFrame();
+            ScreenCapture.CaptureScreenshot(_path);
         }
 
         IEnumerator RunBenchmark()

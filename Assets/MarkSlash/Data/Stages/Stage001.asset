@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Stage001
   m_EditorClassIdentifier: MarkSlash.Runtime::MarkSlash.Stages.StageData
   handTuned: 0
-  generatedFingerprint: 6fd6bd115b181dce
+  generatedFingerprint: e899e60b7c90e41e
   spawns:
   - time: 0.5
     symbols: 00000000
@@ -33,70 +33,202 @@ MonoBehaviour:
     speed: 1.05
     kind: 0
     motion: 0
-  - time: 3.35
+  - time: 4.58
     symbols: 00000000
     angle: 281.9
-    speed: 0.94
+    speed: 1.06
     kind: 0
     motion: 0
-  - time: 6.64
-    symbols: 00000000
-    angle: 73.8
-    speed: 0.96
-    kind: 0
-    motion: 0
-  - time: 7.31
+  - time: 6.43
     symbols: 00000000
     angle: 2.4
     speed: 1.22
     kind: 0
     motion: 0
-  - time: 7.38
+  - time: 6.5
     symbols: 00000000
     angle: 182.4
     speed: 1.23
     kind: 0
     motion: 0
-  - time: 9.51
+  - time: 6.78
     symbols: 00000000
-    angle: 276.3
-    speed: 0.92
+    angle: 73.8
+    speed: 1.18
     kind: 0
     motion: 0
-  - time: 9.51
-    symbols: 00000000
-    angle: 96.3
-    speed: 0.92
-    kind: 0
-    motion: 0
-  - time: 9.71
+  - time: 6.94
     symbols: 00000000
     angle: 225.1
     speed: 1.12
     kind: 0
     motion: 0
-  - time: 9.87
+  - time: 7.1
     symbols: 00000000
     angle: 45.1
     speed: 1.14
     kind: 0
     motion: 0
-  - time: 13.51
+  - time: 7.31
     symbols: 00000000
-    angle: 253.1
-    speed: 0.96
+    angle: 276.3
+    speed: 1.08
     kind: 0
     motion: 0
-  - time: 13.6
+  - time: 8.11
+    symbols: 00000000
+    angle: 96.3
+    speed: 1.18
+    kind: 0
+    motion: 0
+  - time: 8.68
     symbols: 00000000
     angle: 355.8
     speed: 1.16
     kind: 0
     motion: 0
-  - time: 14.29
+  - time: 9.01
+    symbols: 00000000
+    angle: 124.5
+    speed: 1.05
+    kind: 0
+    motion: 0
+  - time: 9.38
     symbols: 00000000
     angle: 175.8
     speed: 1.26
+    kind: 0
+    motion: 0
+  - time: 9.6
+    symbols: 00000000
+    angle: 253.1
+    speed: 1.19
+    kind: 0
+    motion: 0
+  - time: 10.3
+    symbols: 00000000
+    angle: 304.5
+    speed: 1.21
+    kind: 0
+    motion: 0
+  - time: 10.58
+    symbols: 00000000
+    angle: 41.5
+    speed: 1.17
+    kind: 0
+    motion: 0
+  - time: 11.21
+    symbols: 00000000
+    angle: 172.2
+    speed: 1.16
+    kind: 0
+    motion: 0
+  - time: 11.9
+    symbols: 00000000
+    angle: 352.2
+    speed: 1.26
+    kind: 0
+    motion: 0
+  - time: 12.12
+    symbols: 00000000
+    angle: 304.6
+    speed: 1.2
+    kind: 0
+    motion: 0
+  - time: 12.33
+    symbols: 00000000
+    angle: 124.6
+    speed: 1.23
+    kind: 0
+    motion: 0
+  - time: 12.56
+    symbols: 00000000
+    angle: 359.7
+    speed: 1.08
+    kind: 0
+    motion: 0
+  - time: 12.79
+    symbols: 00000000
+    angle: 76.4
+    speed: 1.19
+    kind: 0
+    motion: 0
+  - time: 12.98
+    symbols: 00000000
+    angle: 261.9
+    speed: 1.05
+    kind: 0
+    motion: 0
+  - time: 13.26
+    symbols: 00000000
+    angle: 256.4
+    speed: 1.26
+    kind: 0
+    motion: 0
+  - time: 13.34
+    symbols: 00000000
+    angle: 81.9
+    speed: 1.09
+    kind: 0
+    motion: 0
+  - time: 13.36
+    symbols: 00000000
+    angle: 179.7
+    speed: 1.18
+    kind: 0
+    motion: 0
+  - time: 13.66
+    symbols: 00000000
+    angle: 195.1
+    speed: 1.06
+    kind: 0
+    motion: 0
+  - time: 14.92
+    symbols: 00000000
+    angle: 15.1
+    speed: 1.22
+    kind: 0
+    motion: 0
+  - time: 15
+    symbols: 00000000
+    angle: 131
+    speed: 1.14
+    kind: 0
+    motion: 0
+  - time: 15.23
+    symbols: 00000000
+    angle: 311
+    speed: 1.17
+    kind: 0
+    motion: 0
+  - time: 15.6
+    symbols: 00000000
+    angle: 215.8
+    speed: 1.13
+    kind: 0
+    motion: 0
+  - time: 15.91
+    symbols: 00000000
+    angle: 268
+    speed: 1.08
+    kind: 0
+    motion: 0
+  - time: 16.26
+    symbols: 00000000
+    angle: 35.8
+    speed: 1.22
+    kind: 0
+    motion: 0
+  - time: 16.38
+    symbols: 00000000
+    angle: 180.7
+    speed: 1.06
+    kind: 0
+    motion: 0
+  - time: 17.06
+    symbols: 00000000
+    angle: 88
+    speed: 1.23
     kind: 0
     motion: 0
   boss:

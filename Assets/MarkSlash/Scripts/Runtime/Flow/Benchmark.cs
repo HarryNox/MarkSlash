@@ -25,14 +25,15 @@ namespace MarkSlash.Flow
             public float AverageGpuMs;
             public float P95GpuMs;
             public int PeakParticles;
+            public int PeakEnemies;
             public int Waves;
 
             public override string ToString()
             {
                 var c = CultureInfo.InvariantCulture;
                 return string.Format(c,
-                    "frames {0}, waves {1}, frame avg {2:0.00} ms p95 {3:0.00} ms max {4:0.00} ms, cpu avg {5:0.00} ms p95 {6:0.00} ms, gpu avg {7:0.00} ms p95 {8:0.00} ms, peak particles {9}",
-                    Frames, Waves, AverageMs, P95Ms, MaxMs, AverageCpuMs, P95CpuMs, AverageGpuMs, P95GpuMs, PeakParticles);
+                    "frames {0}, waves {1}, frame avg {2:0.00} ms p95 {3:0.00} ms max {4:0.00} ms, cpu avg {5:0.00} ms p95 {6:0.00} ms, gpu avg {7:0.00} ms p95 {8:0.00} ms, peak particles {9}, peak enemies {10}",
+                    Frames, Waves, AverageMs, P95Ms, MaxMs, AverageCpuMs, P95CpuMs, AverageGpuMs, P95GpuMs, PeakParticles, PeakEnemies);
             }
         }
 
@@ -40,12 +41,7 @@ namespace MarkSlash.Flow
 
         public static IEnumerator Run(GameController game, float seconds, Action<Result> done, Action<int> onWave = null)
         {
-            var frames = new List<float>();
-            var cpu = new List<float>();
-            var gpu = new List<float>();
-            var timings = new FrameTiming[1];
-            var systems = UnityEngine.Object.FindObjectsByType<ParticleSystem>(FindObjectsInactive.Exclude);
-            int peak = 0;
+            var sampler = new Sampler();
             int waves = 0;
             float end = Time.unscaledTime + seconds;
             float nextWave = Time.unscaledTime;
@@ -80,41 +76,80 @@ namespace MarkSlash.Flow
                     }
                 }
                 yield return null;
+                sampler.Sample(game);
+            }
 
-                frames.Add(Time.unscaledDeltaTime * 1000f);
+            var result = sampler.Finish();
+            result.Waves = waves;
+            done?.Invoke(result);
+        }
+
+        // Real play of a stage: whatever the game is doing, sampled every frame for the given
+        // time or until the stage ends. Someone else does the drawing.
+        public static IEnumerator Watch(GameController game, float seconds, Action<Result> done)
+        {
+            var sampler = new Sampler();
+            float end = Time.unscaledTime + seconds;
+            while (Time.unscaledTime < end && game != null &&
+                (game.State == GameState.Playing || game.State == GameState.Tutorial || game.State == GameState.Paused))
+            {
+                yield return null;
+                sampler.Sample(game);
+            }
+            done?.Invoke(sampler.Finish());
+        }
+
+        class Sampler
+        {
+            readonly List<float> _frames = new List<float>();
+            readonly List<float> _cpu = new List<float>();
+            readonly List<float> _gpu = new List<float>();
+            readonly FrameTiming[] _timings = new FrameTiming[1];
+            readonly ParticleSystem[] _systems = UnityEngine.Object.FindObjectsByType<ParticleSystem>(FindObjectsInactive.Exclude);
+            int _peak;
+            int _peakEnemies;
+
+            public void Sample(GameController game)
+            {
+                _frames.Add(Time.unscaledDeltaTime * 1000f);
                 FrameTimingManager.CaptureFrameTimings();
-                if (FrameTimingManager.GetLatestTimings(1, timings) > 0)
+                if (FrameTimingManager.GetLatestTimings(1, _timings) > 0)
                 {
-                    if (timings[0].cpuFrameTime > 0)
-                        cpu.Add((float)timings[0].cpuFrameTime);
-                    if (timings[0].gpuFrameTime > 0)
-                        gpu.Add((float)timings[0].gpuFrameTime);
+                    if (_timings[0].cpuFrameTime > 0)
+                        _cpu.Add((float)_timings[0].cpuFrameTime);
+                    if (_timings[0].gpuFrameTime > 0)
+                        _gpu.Add((float)_timings[0].gpuFrameTime);
                 }
                 int particles = 0;
-                foreach (var ps in systems)
+                foreach (var ps in _systems)
                 {
                     if (ps != null)
                         particles += ps.particleCount;
                 }
-                peak = Mathf.Max(peak, particles);
+                _peak = Mathf.Max(_peak, particles);
+                if (game != null)
+                    _peakEnemies = Mathf.Max(_peakEnemies, game.Enemies.Count);
             }
 
-            // The first frames include loading; leave them out.
-            if (frames.Count > 10)
-                frames.RemoveRange(0, 5);
-            done?.Invoke(new Result
+            public Result Finish()
             {
-                Frames = frames.Count,
-                AverageMs = Average(frames),
-                P95Ms = Percentile(frames, 0.95f),
-                MaxMs = Percentile(frames, 1f),
-                AverageCpuMs = Average(cpu),
-                P95CpuMs = Percentile(cpu, 0.95f),
-                AverageGpuMs = Average(gpu),
-                P95GpuMs = Percentile(gpu, 0.95f),
-                PeakParticles = peak,
-                Waves = waves,
-            });
+                // The first frames include loading; leave them out.
+                if (_frames.Count > 10)
+                    _frames.RemoveRange(0, 5);
+                return new Result
+                {
+                    Frames = _frames.Count,
+                    AverageMs = Average(_frames),
+                    P95Ms = Percentile(_frames, 0.95f),
+                    MaxMs = Percentile(_frames, 1f),
+                    AverageCpuMs = Average(_cpu),
+                    P95CpuMs = Percentile(_cpu, 0.95f),
+                    AverageGpuMs = Average(_gpu),
+                    P95GpuMs = Percentile(_gpu, 0.95f),
+                    PeakParticles = _peak,
+                    PeakEnemies = _peakEnemies,
+                };
+            }
         }
 
         static void SpawnRing(GameController game, int wave)
