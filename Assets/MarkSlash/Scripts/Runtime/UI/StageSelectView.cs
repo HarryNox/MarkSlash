@@ -27,6 +27,7 @@ namespace MarkSlash.UI
         public int PageCount => _pager.PageCount;
         public StageSelectPager Pager => _pager;
         public StageButton[] Cells => cells;
+        public Text PageLabel => pageLabel;
 
         void Awake()
         {

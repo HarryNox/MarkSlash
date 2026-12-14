@@ -16,6 +16,7 @@ namespace MarkSlash.UI
 
         Button _template;
         Font _font;
+        Font _digits;
         GameObject _panel;
         Text _value;
 
@@ -75,9 +76,13 @@ namespace MarkSlash.UI
         void Build(Button template)
         {
             _template = template;
+            // The words in the screen's Japanese font (M PLUS 1p, from its buttons) and the
+            // stage number in its digits font (from the page label), as on the rest of the screen.
             _font = template.GetComponentInChildren<Text>(true).font;
+            var view = GetComponentInParent<StageSelectView>(true);
+            _digits = view != null && view.PageLabel != null ? view.PageLabel.font : _font;
 
-            OpenButton = MakeButton(transform, "Debug Stage Button", "デバッグ", 22, new Vector2(1f, 1f), new Vector2(-16f, -140f), new Vector2(132f, 56f));
+            OpenButton = MakeButton(transform, "Debug Stage Button", Texts.Debug, 22, new Vector2(1f, 1f), new Vector2(-16f, -140f), new Vector2(132f, 56f));
             OpenButton.onClick.AddListener(Open);
 
             _panel = new GameObject("Debug Stage Panel", typeof(RectTransform), typeof(Image));
@@ -88,14 +93,14 @@ namespace MarkSlash.UI
             shade.raycastTarget = true;
 
             var center = new Vector2(0.5f, 0.5f);
-            MakeText(_panel.transform, "Title", "デバッグ: ステージ選択", 34, new Vector2(0f, 330f));
-            MakeText(_panel.transform, "Note", "未クリアの面も遊べます（記録は残りません）", 20, new Vector2(0f, 280f));
-            _value = MakeText(_panel.transform, "Stage", "", 96, new Vector2(0f, 170f));
+            MakeText(_panel.transform, "Title", Texts.DebugTitle, 34, new Vector2(0f, 330f), _font);
+            MakeText(_panel.transform, "Note", Texts.DebugNote, 22, new Vector2(0f, 280f), _font);
+            _value = MakeText(_panel.transform, "Stage", "", 96, new Vector2(0f, 170f), _digits);
 
             for (int i = 0; i < Steps.Length; i++)
             {
                 int step = Steps[i];
-                var b = MakeButton(_panel.transform, $"Step {step:+0;-0}", step.ToString("+0;-0"), 24, center, new Vector2((i - 2.5f) * 108f, 40f), new Vector2(100f, 72f));
+                var b = MakeButton(_panel.transform, $"Step {step:+0;-0}", Texts.DebugStep(step), 24, center, new Vector2((i - 2.5f) * 108f, 40f), new Vector2(100f, 72f));
                 b.onClick.AddListener(() => SetStage(Stage + step));
             }
             for (int i = 0; i < Presets.Length; i++)
@@ -105,9 +110,9 @@ namespace MarkSlash.UI
                 b.onClick.AddListener(() => SetStage(stage));
             }
 
-            PlayButton = MakeButton(_panel.transform, "Play Button", "遊ぶ", 30, center, new Vector2(0f, -200f), new Vector2(280f, 84f));
+            PlayButton = MakeButton(_panel.transform, "Play Button", Texts.Play, 30, center, new Vector2(0f, -200f), new Vector2(280f, 84f));
             PlayButton.onClick.AddListener(() => Play());
-            CloseButton = MakeButton(_panel.transform, "Close Button", "閉じる", 26, center, new Vector2(0f, -310f), new Vector2(220f, 72f));
+            CloseButton = MakeButton(_panel.transform, "Close Button", Texts.DebugClose, 26, center, new Vector2(0f, -310f), new Vector2(220f, 72f));
             CloseButton.onClick.AddListener(Close);
 
             SetStage(Stage);
@@ -150,6 +155,7 @@ namespace MarkSlash.UI
             rect.sizeDelta = size;
             var text = button.GetComponentInChildren<Text>(true);
             text.text = label;
+            text.font = _font;
             text.fontSize = fontSize;
             text.horizontalOverflow = HorizontalWrapMode.Overflow;
             button.gameObject.SetActive(true);
@@ -157,7 +163,7 @@ namespace MarkSlash.UI
             return button;
         }
 
-        Text MakeText(Transform parent, string name, string value, int fontSize, Vector2 position)
+        Text MakeText(Transform parent, string name, string value, int fontSize, Vector2 position, Font font)
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(Text));
             go.transform.SetParent(parent, false);
@@ -166,7 +172,7 @@ namespace MarkSlash.UI
             rect.anchoredPosition = position;
             rect.sizeDelta = new Vector2(680f, fontSize * 1.4f);
             var text = go.GetComponent<Text>();
-            text.font = _font;
+            text.font = font;
             text.fontSize = fontSize;
             text.alignment = TextAnchor.MiddleCenter;
             text.horizontalOverflow = HorizontalWrapMode.Overflow;

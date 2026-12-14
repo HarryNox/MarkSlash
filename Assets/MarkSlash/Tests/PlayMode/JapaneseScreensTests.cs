@@ -58,7 +58,7 @@ namespace MarkSlash.Tests
             return new Rect(x, y, w, h);
         }
 
-        IEnumerator Shoot(string screen)
+        IEnumerator Shoot(string screen, System.Action<List<string>> alsoCheck = null)
         {
             var intros = Object.FindObjectsByType<PanelIntro>(FindObjectsInactive.Exclude);
             float until = Time.realtimeSinceStartup + 3f;
@@ -75,6 +75,7 @@ namespace MarkSlash.Tests
                         .Where(t => t.enabled && !string.IsNullOrEmpty(t.text) && t.color.a > 0.01f).ToList();
                     foreach (var text in texts)
                         Check(text, shape.width, shape.height, problems);
+                    alsoCheck?.Invoke(problems);
                 });
                 _shots.Add($"ja_{screen}_{shape.name}");
                 Assert.IsNotEmpty(texts, $"{screen}: some text on screen");
@@ -110,6 +111,32 @@ namespace MarkSlash.Tests
                 problems.Add($"{path}: \"{text.text}\" runs off the screen ({a} to {b} on {width}x{height})");
         }
 
+        static Rect ScreenRect(RectTransform rect, Rect local, Camera camera)
+        {
+            var a = RectTransformUtility.WorldToScreenPoint(camera, rect.TransformPoint(new Vector3(local.xMin, local.yMin)));
+            var b = RectTransformUtility.WorldToScreenPoint(camera, rect.TransformPoint(new Vector3(local.xMax, local.yMax)));
+            return Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.y, b.y), Mathf.Max(a.x, b.x), Mathf.Max(a.y, b.y));
+        }
+
+        // The callout's letters stay off the banner's band (the stage number, the boss warning).
+        // Checked on the frame the picture is taken.
+        void CalloutClearOfBanner(List<string> problems)
+        {
+            var callout = Object.FindAnyObjectByType<Callout>();
+            var band = GameObject.Find("Banner/Strip/Band");
+            if (callout.Shown == null || band == null)
+            {
+                problems.Add($"callout ({callout.Shown ?? "gone"}) and banner ({(band != null ? "shown" : "gone")}) both on screen");
+                return;
+            }
+            var label = callout.Label.GetComponent<Text>();
+            var letters = ScreenRect(callout.Label, GlyphRect(label), _camera);
+            var bandRect = (RectTransform)band.transform;
+            var strip = ScreenRect(bandRect, bandRect.rect, _camera);
+            if (letters.Overlaps(strip))
+                problems.Add($"\"{callout.Shown}\" at {letters} lies on the banner at {strip}");
+        }
+
         [UnityTest]
         public IEnumerator MenusAreJapaneseAndFit()
         {
@@ -131,6 +158,23 @@ namespace MarkSlash.Tests
 
             yield return Click("Main Menu/Stage Select Button");
             yield return Shoot("stage_select");
+            // The temporary debug stage picker, while it is on (DebugStages.On).
+            var picker = title.StageSelect.GetComponentInChildren<DebugStagePicker>(true);
+            Assert.AreEqual(DebugStages.Enabled, picker != null, "the debug picker is there exactly while DebugStages is on");
+            if (picker != null)
+            {
+                yield return Click(picker.OpenButton);
+                Assert.IsTrue(picker.IsOpen);
+                yield return Shoot("debug_stages");
+                yield return Click(picker.CloseButton);
+                CollectionAssert.IsSubsetOf(new[] { "Stage Select/Debug Stage Picker/Debug Stage Button/Text",
+                    "Stage Select/Debug Stage Picker/Debug Stage Panel/Title", "Stage Select/Debug Stage Picker/Debug Stage Panel/Note",
+                    "Stage Select/Debug Stage Picker/Debug Stage Panel/Stage", "Stage Select/Debug Stage Picker/Debug Stage Panel/Play Button/Text",
+                    "Stage Select/Debug Stage Picker/Debug Stage Panel/Close Button/Text" }, _checkedTexts);
+                foreach (var text in picker.GetComponentsInChildren<Text>(true))
+                    Assert.IsTrue(text.font != null && (text.font.name.StartsWith("MPLUS1p") || text.font.name.StartsWith("Orbitron")),
+                        $"{PathOf(text.transform)} uses the game's fonts, not {(text.font != null ? text.font.name : "none")}");
+            }
             yield return Click("Stage Select/Back Button");
 
             yield return Click("Main Menu/Settings Button");
@@ -175,15 +219,15 @@ namespace MarkSlash.Tests
             yield return DrawSymbol(SymbolId.Horizontal);
             Time.captureDeltaTime = 0f;
             Assert.AreEqual(Texts.MultiSlash(4), Object.FindAnyObjectByType<Callout>().Shown);
-            yield return Shoot("multi_slash");
+            yield return Shoot("multi_slash", CalloutClearOfBanner);
 
             Hud.SetBoss(30, 30);
             banner.ShowWarning();
             // Once it has slid in.
             yield return new WaitForSecondsRealtime(0.3f);
-            yield return Shoot("boss_warning");
+            yield return Shoot("boss_warning", CalloutClearOfBanner);
             Object.FindAnyObjectByType<Callout>().Show(Texts.BossDown, NeonPalette.Gold);
-            yield return Shoot("boss_down");
+            yield return Shoot("boss_down", CalloutClearOfBanner);
             Hud.HideBoss();
             banner.Hide();
 

@@ -49,6 +49,19 @@ namespace MarkSlash.Tests
                 Assert.IsFalse(Regex.IsMatch(text.Replace(Texts.Hp, ""), "[A-Za-z]"), $"English in \"{text}\"");
         }
 
+        // The wording is kept in Texts, including the parts built at run time (the debug stage
+        // picker), so the checks above see all of it.
+        [Test]
+        public void WordingIsOnlyInTexts()
+        {
+            var japaneseLiteral = new Regex("\"[^\"\\n]*[\u3040-\u30ff\u4e00-\u9fff\uff01-\uff60]");
+            var root = Path.Combine(Application.dataPath, "MarkSlash/Scripts/Runtime");
+            var found = Directory.GetFiles(root, "*.cs", SearchOption.AllDirectories)
+                .Where(f => Path.GetFileName(f) != "Texts.cs" && japaneseLiteral.IsMatch(File.ReadAllText(f)))
+                .Select(Path.GetFileName).ToList();
+            Assert.IsEmpty(found, "Japanese wording outside Texts.cs");
+        }
+
         // Every text in both scenes, shown or not, as built: Japanese where it is words, Orbitron
         // only for numbers, and a glyph for every character.
         [Test]

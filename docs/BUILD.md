@@ -195,7 +195,7 @@ bash tools/build-android.sh aab
 難易度の上限を探るための一時的な機能。未クリアでも、最終面（100 面）とその先（生成される 101〜500 面）を選んで遊べる。
 
 - 切り替えは 1 か所：`Assets/MarkSlash/Scripts/Runtime/Flow/DebugStages.cs` の `public const bool On = true;`。`false` にしてビルドし直すと、ステージ選択の「デバッグ」ボタンも、鍵のかかった面に入る道も無くなる（`DebugStagesTests` で確かめている）。今のビルドは ON。
-- 使い方：タイトル > STAGE SELECT > 右上の **デバッグ** > 面を選ぶ（−100〜+100 と 100〜500 の早送り）> **遊ぶ**。
+- 使い方：タイトル > **ステージ選択** > 右上の **デバッグ** > 面を選ぶ（−100〜+100 と 100〜500 の早送り）> **プレイ**。
 - 本物の保存データは変わらない。遊ぶ間は使い捨ての保存データ（`Application.temporaryCachePath/debug-stages/progress.json`）を使い、タイトル画面へ戻ると本物に戻す。そのため、デバッグで遊んだ間に一時停止の画面などで変えた設定は残らない。
 - 選べる上限は `DebugStages.MaxStage`（500）。
 - Mac 版で実際の面の重さを測るには `-benchmark <秒> -benchmarkStage <面>`（その面を、自動のプレイヤーが 0.4 秒ごとに描いて遊ぶ間の 1 フレームの時間・粒の数・同時にいる敵の数を測る）：

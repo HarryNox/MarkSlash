@@ -78,6 +78,13 @@ namespace MarkSlash.UI
         public const string LessonArmorBody = "装甲の敵は 3 回描くと倒れる\n1 枚はがすたびに次の記号が出る";
         public const string LessonGuide = "お手本";
 
+        // Debug stage picker (temporary, while DebugStages.On)
+        public const string Debug = "デバッグ";
+        public const string DebugTitle = "デバッグ：ステージ選択";
+        public const string DebugNote = "未クリアのステージも遊べる（記録は残らない）";
+        public const string DebugClose = "閉じる";
+        public static string DebugStep(int step) => step.ToString("+0;-0");
+
         // Every fixed text and an example of each filled-in one, for the font check.
         public static IEnumerable<string> All()
         {
@@ -95,6 +102,7 @@ namespace MarkSlash.UI
             yield return Best(1234567890);
             yield return MaxCombo(1234567890);
             yield return LessonStep(1, 4, LessonDrawTitle);
+            yield return DebugStep(-100) + DebugStep(100);
         }
     }
 }

@@ -544,6 +544,7 @@ namespace MarkSlash.Editor
             int under = popupsGo.transform.GetSiblingIndex();
             area.Find("Banner").SetSiblingIndex(under);
             banner.transform.SetSiblingIndex(under + 1);
+            SetField(callout, "banner", banner);
 
             var buttonSize = new Vector2(340f, 84f);
 
