@@ -3,7 +3,7 @@ using UnityEngine.UI;
 
 namespace MarkSlash.UI
 {
-    // A big word in the middle of the screen ("TRIPLE SLASH", "BOSS DOWN") that slams in and fades.
+    // A big word in the middle of the screen (three at once, the boss down) that slams in and fades.
     public class Callout : MonoBehaviour
     {
         [SerializeField] Text label;

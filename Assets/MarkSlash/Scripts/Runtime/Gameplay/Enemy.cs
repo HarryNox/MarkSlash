@@ -94,6 +94,12 @@ namespace MarkSlash.Gameplay
             _recoilLimit = limit;
         }
 
+        // Stops where it is (the tutorial keeps its enemies waiting short of the hero).
+        public void Halt()
+        {
+            _approach = new Approach(EnemyMotion.Steady, 0f, _approach.Distance);
+        }
+
         // Seconds until the enemy is this far from the hero's center.
         public float TimeToReach(float distance) => _approach.TimeTo(distance);
 

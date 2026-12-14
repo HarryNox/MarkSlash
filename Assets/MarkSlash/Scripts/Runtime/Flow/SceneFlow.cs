@@ -11,6 +11,11 @@ namespace MarkSlash.Flow
         Settings,
     }
 
+    public struct TutorialRequest
+    {
+        public int? thenStage;
+    }
+
     public static class SceneFlow
     {
         public const string TitleScene = "Title";
@@ -18,6 +23,7 @@ namespace MarkSlash.Flow
 
         static int? _pendingStage;
         static TitlePage _pendingPage;
+        static TutorialRequest? _pendingTutorial;
 
         public static bool IsLoading { get; private set; }
 
@@ -29,6 +35,7 @@ namespace MarkSlash.Flow
         {
             _pendingStage = null;
             _pendingPage = TitlePage.Main;
+            _pendingTutorial = null;
             IsLoading = false;
             Leaving = null;
             SceneManager.sceneLoaded -= OnSceneLoaded;
@@ -42,7 +49,30 @@ namespace MarkSlash.Flow
             if (IsLoading)
                 return false;
             _pendingStage = stageNumber;
+            _pendingTutorial = null;
             return Load(GameScene);
+        }
+
+        // The tutorial runs in the game scene. Afterwards it starts thenStage, or with none goes
+        // back to the settings it was opened from.
+        public static bool LoadTutorial(int? thenStage)
+        {
+            if (IsLoading)
+                return false;
+            _pendingTutorial = new TutorialRequest { thenStage = thenStage };
+            _pendingStage = null;
+            return Load(GameScene);
+        }
+
+        // Where the tutorial goes when it ends or is left: the stage it was asked before, or the settings.
+        public static bool LoadNext(int? thenStage) =>
+            thenStage.HasValue ? LoadGame(thenStage.Value) : LoadTitle(TitlePage.Settings);
+
+        public static TutorialRequest? TakePendingTutorial()
+        {
+            var request = _pendingTutorial;
+            _pendingTutorial = null;
+            return request;
         }
 
         public static bool LoadTitle(TitlePage page)

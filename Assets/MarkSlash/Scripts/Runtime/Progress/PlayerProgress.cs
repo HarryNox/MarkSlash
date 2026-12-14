@@ -114,6 +114,8 @@ namespace MarkSlash.Progress
         }
 
         public const string ArmoredIntro = "Armored";
+        // The tutorial played through to the end (from Play or from the settings).
+        public const string TutorialIntro = "Tutorial";
 
         public bool HasSeenIntro(string intro) => _data.introsSeen.Contains(intro);
 

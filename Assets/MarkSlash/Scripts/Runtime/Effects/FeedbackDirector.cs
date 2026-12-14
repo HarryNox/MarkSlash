@@ -201,16 +201,7 @@ namespace MarkSlash.Effects
             }
         }
 
-        public static string MultiName(int count)
-        {
-            switch (count)
-            {
-                case 2: return "DOUBLE SLASH";
-                case 3: return "TRIPLE SLASH";
-                case 4: return "QUAD SLASH";
-                default: return $"{count}x SLASH";
-            }
-        }
+        public static string MultiName(int count) => Texts.MultiSlash(count);
 
         void OnJudged(bool success, IReadOnlyList<Vector2> points)
         {
@@ -286,7 +277,7 @@ namespace MarkSlash.Effects
             Flash(Color.white, 0.6f);
             Shake(1f);
             if (callout != null)
-                callout.Show("BOSS DOWN", NeonPalette.Gold);
+                callout.Show(Texts.BossDown, NeonPalette.Gold);
             Sparks(at, NeonPalette.Boss, 60, 14f);
             Shards(at, Color.white, 24, 10f);
             Ring(at, Color.white, 10f, 0.7f);

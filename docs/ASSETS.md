@@ -35,11 +35,12 @@ python3 tools/art/make_art.py --sheet /tmp/sheet.png  # 一覧の画像も書き
 
 | ファイル | 字体 | 使う所 | ライセンス | 入手元 |
 | --- | --- | --- | --- | --- |
-| `Fonts/Orbitron-Bold.ttf`、`Orbitron-Black.ttf`、`Orbitron-Medium.ttf` | Orbitron（Matt McInerney） | 見出し・ボタン・HUD の数字・ロゴ | SIL Open Font License 1.1（`Fonts/Orbitron-OFL.txt`） | https://github.com/theleagueof/orbitron （配布物の静的な TTF をそのまま使う。手を加えていない） |
-| `Fonts/Rajdhani-SemiBold.ttf`、`Rajdhani-Bold.ttf` | Rajdhani（Indian Type Foundry） | 説明の文・小さな文字 | SIL Open Font License 1.1（`Fonts/Rajdhani-OFL.txt`） | https://github.com/google/fonts/tree/main/ofl/rajdhani |
+| `Fonts/MPLUS1p-Bold.ttf`、`MPLUS1p-Black.ttf` | M PLUS 1p（The M+ Project Authors。Copyright 2016） | 画面の全ての文字（Black は見出し・ボタン、Bold は説明の文） | SIL Open Font License 1.1（`Fonts/MPLUS1p-OFL.txt`） | https://github.com/google/fonts/tree/main/ofl/mplus1p （Google Fonts の配布物の静的な TTF をそのまま使う。手を加えていない） |
+| `Fonts/Orbitron-Bold.ttf`、`Orbitron-Black.ttf`、`Orbitron-Medium.ttf` | Orbitron（Matt McInerney） | 数字だけの所（スコア・コンボの数・点数・ステージの番号・%・HP）・ロゴの絵 | SIL Open Font License 1.1（`Fonts/Orbitron-OFL.txt`） | https://github.com/theleagueof/orbitron （配布物の静的な TTF をそのまま使う。手を加えていない） |
 
 - OFL は、ライセンスの文を一緒に配れば、アプリに入れて配ってよい（字体だけを売るのは不可）。ライセンスの文は字体の隣に置いてある。
-- 字体を改変したもの（一部の字だけ抜き出したものも含む）を配るときは、予約された名前（Orbitron など）を使えない。今は改変していない。
+- 字体を改変したもの（一部の字だけ抜き出したものも含む）を配るときは、予約された名前（Orbitron など）を使えない。今は改変していない（M PLUS 1p も字を抜き出さず、ファイルのまま入れている。Unity の動的な字体として使う）。
+- 文言を足したら、テスト（`JapaneseTextTests`）が字体に無い字を見つける。M PLUS 1p は JIS 第 1・第 2 水準の漢字を含む。
 
 ## 絵（Theme）
 
@@ -64,7 +65,7 @@ python3 tools/art/make_art.py --sheet /tmp/sheet.png  # 一覧の画像も書き
 
 ### 文字の色
 
-板やボタンに載らず、背景の上に直接出る文字（HUD の Stage / HP / スコア / コンボ / ボス、手本の「Draw this symbol」と 1 面目の説明・装甲の敵の説明、タイトルの一言と版、ステージ選択の見出しとページ番号、設定画面の見出し・項目名・値・説明）の色は `Theme` で変える。ボタンや板の上の文字は対象外（それぞれの明るい色のまま）。
+板やボタンに載らず、背景の上に直接出る文字（HUD のステージ / HP / スコア / コンボ / ボス、手本の「この記号を描こう」と 1 面目の説明・装甲の敵の説明、タイトルの一言と版、ステージ選択の見出しとページ番号、設定画面の見出し・項目名・値・説明）の色は `Theme` で変える。ボタンや板の上の文字は対象外（それぞれの明るい色のまま）。
 
 | 欄 | 既定 | 中身 |
 | --- | --- | --- |

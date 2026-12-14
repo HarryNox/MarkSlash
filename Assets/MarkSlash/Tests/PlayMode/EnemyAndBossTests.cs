@@ -154,7 +154,7 @@ namespace MarkSlash.Tests
             Assert.IsNotNull(boss, "the boss appears");
             Assert.AreEqual(5, boss.Hp);
             Assert.AreEqual(5, boss.MaxHp);
-            Assert.AreEqual("Boss 5/5", Hud.BossText);
+            Assert.AreEqual(Texts.Boss(5, 5), Hud.BossText);
             Assert.Greater(boss.Radius, 1f, "the boss is bigger than an enemy");
 
             float hold = _game.Arena.BossHoldDistance(boss.Angle);
@@ -174,7 +174,7 @@ namespace MarkSlash.Tests
             Assert.AreEqual(SymbolId.V, boss.Symbol);
             Assert.Greater(boss.Distance, before + 0.4f, "each cleared symbol pushes the boss back");
             Assert.LessOrEqual(boss.Distance, hold + 0.01f, "but never off screen");
-            Assert.AreEqual("Boss 4/5", Hud.BossText);
+            Assert.AreEqual(Texts.Boss(4, 5), Hud.BossText);
 
             yield return DrawSymbol(SymbolId.V);
             yield return DrawSymbol(SymbolId.Circle, 3f);

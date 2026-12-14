@@ -120,7 +120,7 @@ namespace MarkSlash.Tests
             yield return DrawSymbol(SymbolId.Horizontal);
             yield return null;
             yield return null;
-            Assert.AreEqual("QUAD SLASH", UnityEngine.Object.FindAnyObjectByType<Callout>().Shown);
+            Assert.AreEqual(Texts.MultiSlash(4), UnityEngine.Object.FindAnyObjectByType<Callout>().Shown);
             yield return Shot("06_multikill");
 
             _game.Score.BreakCombo();
@@ -171,7 +171,7 @@ namespace MarkSlash.Tests
             Assert.AreEqual(4, _game.Score.Combo);
             _game.ForceClear();
             Assert.AreEqual(3, _game.LastClear.Stars);
-            Assert.AreEqual("Max Combo 4", Hud.ClearComboText);
+            Assert.AreEqual(Texts.MaxCombo(4), Hud.ClearComboText);
             yield return WaitFor(() => Hud.PanelsSettled, 6f, "the clear screen");
             yield return Frames(0.3f);
             yield return Shot("12_clear");
@@ -252,7 +252,7 @@ namespace MarkSlash.Tests
             Assert.Greater(director.ShakesRequested, shakes);
             Assert.Greater(director.FlashesRequested, flashes);
             Assert.Greater(director.HitStops, stops);
-            Assert.AreEqual("QUAD SLASH", UnityEngine.Object.FindAnyObjectByType<Callout>().Shown);
+            Assert.AreEqual(Texts.MultiSlash(4), UnityEngine.Object.FindAnyObjectByType<Callout>().Shown);
             Assert.GreaterOrEqual(UnityEngine.Object.FindAnyObjectByType<ScorePopups>().Active, 4, "a score flies off every enemy");
             yield return Sequence("multikill", 12);
             Assert.IsFalse(director.HitStopActive, "the freeze is short");

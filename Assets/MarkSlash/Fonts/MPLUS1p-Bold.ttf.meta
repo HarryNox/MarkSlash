@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: c175a53f1014f49418efd35de57a1ca8
+guid: bc74fa1dc66c94ebea011d52680e3a36
 TrueTypeFontImporter:
   externalObjects: {}
   serializedVersion: 4
@@ -9,7 +9,7 @@ TrueTypeFontImporter:
   characterPadding: 1
   includeFontData: 1
   fontNames:
-  - Rajdhani
+  - M PLUS 1p
   fallbackFontReferences: []
   customCharacters: 
   fontRenderingMode: 0

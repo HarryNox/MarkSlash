@@ -24,6 +24,7 @@ namespace MarkSlash.Tests
         {
             "Stage Label", "HP Label", "Score Label", "Combo Label", "Combo Label/Caption", "Boss Label",
             "Tutorial/Text/Message", "Tutorial/Text/Rules", "Tutorial/Text/Armor",
+            "Lesson/Guide Caption/Text",
         };
 
         static readonly string[] TitleOnBackground =
@@ -203,6 +204,12 @@ namespace MarkSlash.Tests
             Assert.IsTrue(Hud.ArmorExplained);
             yield return CheckScreen("readable_armor_tutorial");
 
+            // The tutorial's card, Skip and the caption under its guide symbol.
+            _game.Lesson.Begin(1);
+            yield return WaitFor(() => _game.Lesson.GuideSymbol.HasValue, 2f, "the tutorial's guide");
+            yield return CheckScreen("readable_lesson");
+            _game.Lesson.Stop();
+
             UseIdleStage(SymbolId.Horizontal);
             yield return null;
             yield return CheckScreen("readable_hud");
@@ -217,7 +224,7 @@ namespace MarkSlash.Tests
             yield return CheckScreen("readable_combo");
 
             Hud.SetBoss(5, 5);
-            Assert.AreEqual("Boss 5/5", Hud.BossText);
+            Assert.AreEqual(Texts.Boss(5, 5), Hud.BossText);
             yield return CheckScreen("readable_boss");
             Hud.HideBoss();
 
@@ -235,6 +242,7 @@ namespace MarkSlash.Tests
             Hud.HideClear();
 
             CollectionAssert.AreEquivalent(MainOnBackground, _onBackground);
+            CollectionAssert.IsSubsetOf(new[] { "Lesson/Card/Step", "Lesson/Card/Body", "Lesson/Skip Button/Text" }, _onBoard, "the tutorial's card and Skip");
             CollectionAssert.IsSubsetOf(new[] { "Pause Panel/Title", "Game Over Panel/Title", "Clear Panel/Title", "Clear Panel/Score", "Clear Panel/Best", "Clear Panel/Max Combo" }, _onBoard);
             CollectionAssert.IsSubsetOf(new[] { "Pause Panel/Resume Button/Text", "Clear Panel/Next Button/Text", "Game Over Panel/Retry Button/Text" }, _onBoard, "button labels are on a board");
             CollectionAssert.IsSubsetOf(new[] { "Callout" }, _measured, "the multi-kill callout was on screen and measured");
@@ -268,7 +276,8 @@ namespace MarkSlash.Tests
             yield return CheckScreen("readable_settings");
 
             CollectionAssert.AreEquivalent(TitleOnBackground, _onBackground);
-            CollectionAssert.IsSubsetOf(new[] { "Main Menu/Play Button/Text", "Stage Select/Stage Cell 1/Text", "Stage Select/Stage Cell 3/Text" }, _onBoard);
+            CollectionAssert.IsSubsetOf(new[] { "Main Menu/Play Button/Text", "Stage Select/Stage Cell 1/Text", "Stage Select/Stage Cell 3/Text",
+                "Settings/Tutorial Button/Text" }, _onBoard);
         }
 
         [UnityTest]

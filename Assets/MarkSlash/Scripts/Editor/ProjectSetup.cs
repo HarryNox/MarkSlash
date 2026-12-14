@@ -41,6 +41,8 @@ namespace MarkSlash.Editor
         public const AndroidSdkVersions AndroidTargetSdk = (AndroidSdkVersions)36;
         public const string IosMinVersion = "15.0";
         const float TutorialGuideSize = 2.5f;
+        const float LessonGuideSize = 1.7f;
+        const float LessonGuideY = -4.4f;
 
         // Sorting orders, back to front.
         const int OrderBackground = -200;

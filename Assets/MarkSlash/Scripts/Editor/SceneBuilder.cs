@@ -66,7 +66,14 @@ namespace MarkSlash.Editor
             guide.gameObject.SetActive(false);
             SetGlowTint(guide, NeonPalette.Hero);
 
-            var hud = BuildUi(camera, guide.transform, out var overlay);
+            // The tutorial's guide: the symbol to draw next, under the hero.
+            var lessonGuide = CreateSymbolGraphic(null, LessonGuideSize, 0.09f, Color.white, OrderGuide);
+            lessonGuide.name = "Lesson Guide";
+            lessonGuide.transform.position = new Vector3(0f, LessonGuideY, 0f);
+            lessonGuide.gameObject.SetActive(false);
+            SetGlowTint(lessonGuide, NeonPalette.Hero);
+
+            var hud = BuildUi(camera, guide.transform, lessonGuide.transform, out var overlay);
             var themeApplier = CreateThemeApplier(theme);
             var soundPlayer = CreateSoundPlayer(sounds, hud.gameObject);
             SetField(hud.GetComponentInChildren<ClearSequence>(true), "sound", soundPlayer);
@@ -91,6 +98,13 @@ namespace MarkSlash.Editor
             SetField(controller, "tutorialGuide", guide);
             SetField(controller, "hud", hud);
             SetField(controller, "maxHp", HeroHp);
+
+            var lesson = new GameObject("Tutorial Lesson").AddComponent<TutorialLesson>();
+            SetField(lesson, "game", controller);
+            SetField(lesson, "view", overlay.lesson);
+            SetField(lesson, "guide", lessonGuide);
+            SetField(lesson, "callout", overlay.callout);
+            SetField(controller, "lesson", lesson);
 
             // Short lines drawn across each enemy that falls, and the fading copy of each stroke.
             var cuts = new Object[8];
@@ -378,6 +392,7 @@ namespace MarkSlash.Editor
             public ScorePopups popups;
             public Callout callout;
             public Banner banner;
+            public LessonView lesson;
         }
 
         static DefaultControls.Resources UiResources()
@@ -421,7 +436,7 @@ namespace MarkSlash.Editor
             return safe.transform;
         }
 
-        static GameHud BuildUi(Camera camera, Transform tutorialGuide, out Overlay overlay)
+        static GameHud BuildUi(Camera camera, Transform tutorialGuide, Transform lessonGuide, out Overlay overlay)
         {
             var resources = UiResources();
             var area = CreateCanvas(camera, out var canvasGo);
@@ -431,10 +446,10 @@ namespace MarkSlash.Editor
             var center = new Vector2(0.5f, 0.5f);
 
             // Score at the top left with the stage above it; HP at the top right under pause.
-            var stageLabel = OnBackground(CreateText(area, "Stage Label", "Stage 1", 24, TextAnchor.UpperLeft,
-                topLeft, new Vector2(28f, -26f), new Vector2(320f, 36f), NeonAssets.Heading));
+            var stageLabel = OnBackground(CreateText(area, "Stage Label", Texts.Stage(1), 24, TextAnchor.UpperLeft,
+                topLeft, new Vector2(28f, -26f), new Vector2(320f, 36f), NeonAssets.Japanese));
             var scoreLabel = OnBackground(CreateText(area, "Score Label", "0", 44, TextAnchor.MiddleLeft,
-                topLeft, new Vector2(26f, -64f), new Vector2(360f, 56f), NeonAssets.HeadingBlack));
+                topLeft, new Vector2(26f, -64f), new Vector2(360f, 56f), NeonAssets.DigitsBlack));
             // Bounces around its middle, below the stage label.
             var scoreRect = (RectTransform)scoreLabel.transform;
             scoreRect.pivot = new Vector2(0f, 0.5f);
@@ -445,8 +460,8 @@ namespace MarkSlash.Editor
             var pauseIcon = CreateImage(pauseButton.transform, "Icon", NeonAssets.Ui("pause"), center, Vector2.zero, new Vector2(40f, 40f));
             pauseIcon.color = NeonPalette.Text;
 
-            var hpLabel = OnBackground(CreateText(area, "HP Label", "HP", 22, TextAnchor.MiddleRight,
-                topRight, new Vector2(-28f, -122f), new Vector2(80f, 30f), NeonAssets.Heading));
+            var hpLabel = OnBackground(CreateText(area, "HP Label", Texts.Hp, 22, TextAnchor.MiddleRight,
+                topRight, new Vector2(-28f, -122f), new Vector2(80f, 30f), NeonAssets.Digits));
             var pipImages = new Object[HeroHp];
             for (int i = 0; i < HeroHp; i++)
             {
@@ -461,15 +476,15 @@ namespace MarkSlash.Editor
 
             // The combo: a big number with a caption, under the top bar.
             var comboLabel = OnBackground(CreateText(area, "Combo Label", "2", 88, TextAnchor.MiddleCenter,
-                top, new Vector2(0f, -150f), new Vector2(300f, 110f), NeonAssets.HeadingBlack));
-            var comboCaption = OnBackground(CreateText(comboLabel.transform, "Caption", "COMBO", 24, TextAnchor.MiddleCenter,
-                new Vector2(0.5f, 0f), new Vector2(0f, -22f), new Vector2(300f, 32f), NeonAssets.Heading));
+                top, new Vector2(0f, -150f), new Vector2(300f, 110f), NeonAssets.DigitsBlack));
+            var comboCaption = OnBackground(CreateText(comboLabel.transform, "Caption", Texts.Combo, 24, TextAnchor.MiddleCenter,
+                new Vector2(0.5f, 0f), new Vector2(0f, -22f), new Vector2(300f, 34f), NeonAssets.Japanese));
             comboCaption.color = NeonPalette.Text;
             var comboPunch = comboLabel.gameObject.AddComponent<Punch>();
             comboLabel.gameObject.SetActive(false);
 
-            var bossLabel = OnBackground(CreateText(area, "Boss Label", "Boss", 26, TextAnchor.UpperCenter,
-                top, new Vector2(0f, -96f), new Vector2(360f, 40f), NeonAssets.Heading));
+            var bossLabel = OnBackground(CreateText(area, "Boss Label", Texts.Boss(5, 5), 26, TextAnchor.UpperCenter,
+                top, new Vector2(0f, -96f), new Vector2(360f, 40f), NeonAssets.Japanese));
             var bossTrack = CreateImage(bossLabel.transform, "Bar", NeonAssets.Ui("slider_track"), new Vector2(0.5f, 0f), new Vector2(0f, -22f), new Vector2(340f, 18f));
             bossTrack.type = Image.Type.Sliced;
             bossTrack.pixelsPerUnitMultiplier = 2f;
@@ -491,29 +506,29 @@ namespace MarkSlash.Editor
             SetField(textAnchor, "worldCamera", camera);
             SetField(textAnchor, "target", tutorialGuide);
             SetField(textAnchor, "offset", new Vector3(0f, -TutorialGuideSize * 0.5f - 0.2f, 0f));
-            OnBackground(CreateText(tutorialText.transform, "Message", "Draw this symbol", 36, TextAnchor.UpperCenter,
-                top, Vector2.zero, new Vector2(680f, 60f), NeonAssets.Heading));
-            var rules = OnBackground(CreateText(tutorialText.transform, "Rules",
-                "Draw an enemy's symbol anywhere to defeat it.\nEnemies slow down while you draw.", 32, TextAnchor.UpperCenter,
-                top, new Vector2(0f, -62f), new Vector2(680f, 90f), NeonAssets.Body));
+            OnBackground(CreateText(tutorialText.transform, "Message", Texts.DrawThis, 36, TextAnchor.UpperCenter,
+                top, Vector2.zero, new Vector2(680f, 60f), NeonAssets.JapaneseHeavy));
+            var rules = OnBackground(CreateText(tutorialText.transform, "Rules", Texts.Rules, 28, TextAnchor.UpperCenter,
+                top, new Vector2(0f, -62f), new Vector2(680f, 96f), NeonAssets.Japanese));
             rules.gameObject.SetActive(false);
-            var armorText = OnBackground(CreateText(tutorialText.transform, "Armor",
-                "Armored: each stroke breaks one plate.\nThe next symbol shows when a plate breaks.", 32, TextAnchor.UpperCenter,
-                top, new Vector2(0f, -62f), new Vector2(680f, 90f), NeonAssets.Body));
+            var armorText = OnBackground(CreateText(tutorialText.transform, "Armor", Texts.ArmorRules, 28, TextAnchor.UpperCenter,
+                top, new Vector2(0f, -62f), new Vector2(680f, 96f), NeonAssets.Japanese));
             armorText.gameObject.SetActive(false);
             tutorial.SetActive(false);
+
+            var lessonView = CreateLessonView(area, camera, lessonGuide);
 
             // In-play effects that sit on the interface.
             var popupsGo = new GameObject("Score Popups", typeof(RectTransform));
             popupsGo.transform.SetParent(area, false);
             Stretch((RectTransform)popupsGo.transform);
-            var popupTemplate = CreateText(popupsGo.transform, "Template", "+100", 34, TextAnchor.MiddleCenter, center, Vector2.zero, new Vector2(240f, 50f), NeonAssets.HeadingBlack);
+            var popupTemplate = CreateText(popupsGo.transform, "Template", "+100", 34, TextAnchor.MiddleCenter, center, Vector2.zero, new Vector2(240f, 50f), NeonAssets.DigitsBlack);
             AddOutline(popupTemplate, new Color(0f, 0f, 0f, 0.6f), 2f);
             var popups = popupsGo.AddComponent<ScorePopups>();
             SetField(popups, "template", popupTemplate);
             SetField(popups, "worldCamera", camera);
 
-            var calloutText = CreateText(area, "Callout", "DOUBLE SLASH", 50, TextAnchor.MiddleCenter, center, new Vector2(0f, 210f), new Vector2(720f, 110f), NeonAssets.HeadingBlack);
+            var calloutText = CreateText(area, "Callout", Texts.MultiSlash(2), 50, TextAnchor.MiddleCenter, center, new Vector2(0f, 210f), new Vector2(720f, 110f), NeonAssets.JapaneseHeavy);
             var calloutGlow = AddOutline(calloutText, NeonAssets.Tint(NeonPalette.AccentHot, 0.55f), 3f);
             calloutText.horizontalOverflow = HorizontalWrapMode.Overflow;
             // Callout turns its label off while idle, so it lives on a holder that stays on.
@@ -532,28 +547,42 @@ namespace MarkSlash.Editor
 
             var buttonSize = new Vector2(340f, 84f);
 
-            var gameOver = CreatePanel(area, "Game Over Panel", "GAME OVER", NeonPalette.Danger, 80f, -160f);
-            var retryButton = CreateButton(gameOver.transform, "Retry Button", "RETRY", center, new Vector2(0f, -60f), buttonSize, true);
-            var gameOverStagesButton = CreateButton(gameOver.transform, "Stages Button", "STAGE SELECT", center, new Vector2(0f, -160f), buttonSize);
+            var gameOver = CreatePanel(area, "Game Over Panel", Texts.GameOver, NeonPalette.Danger, 80f, -160f);
+            var retryButton = CreateButton(gameOver.transform, "Retry Button", Texts.Retry, center, new Vector2(0f, -60f), buttonSize, true);
+            var gameOverStagesButton = CreateButton(gameOver.transform, "Stages Button", Texts.StageSelect, center, new Vector2(0f, -160f), buttonSize);
 
-            var clear = CreatePanel(area, "Clear Panel", "STAGE CLEAR", NeonPalette.Gold, 330f, -300f);
+            var clear = CreatePanel(area, "Clear Panel", Texts.StageClear, NeonPalette.Gold, 330f, -300f);
             var clearStars = CreateStars(clear.transform, "Stars", new Vector2(0f, 205f), 96f, 116f, true, out var starImages, out var bursts);
-            var clearScore = CreateText(clear.transform, "Score", "Score 0", 40, TextAnchor.MiddleCenter, center, new Vector2(0f, 105f), new Vector2(600f, 56f), NeonAssets.HeadingBlack);
-            var clearBest = CreateText(clear.transform, "Best", "Best 0", 30, TextAnchor.MiddleCenter, center, new Vector2(0f, 52f), new Vector2(600f, 44f), NeonAssets.BodyBold);
+            var clearScore = CreateText(clear.transform, "Score", Texts.Score(0), 40, TextAnchor.MiddleCenter, center, new Vector2(0f, 105f), new Vector2(480f, 56f), NeonAssets.JapaneseHeavy);
+            var clearBest = CreateText(clear.transform, "Best", Texts.Best(0), 30, TextAnchor.MiddleCenter, center, new Vector2(0f, 52f), new Vector2(480f, 44f), NeonAssets.Japanese);
             clearBest.color = NeonPalette.TextDim;
-            var clearCombo = CreateText(clear.transform, "Max Combo", "Max Combo 0", 30, TextAnchor.MiddleCenter, center, new Vector2(0f, 10f), new Vector2(600f, 44f), NeonAssets.BodyBold);
+            var clearCombo = CreateText(clear.transform, "Max Combo", Texts.MaxCombo(0), 30, TextAnchor.MiddleCenter, center, new Vector2(0f, 10f), new Vector2(480f, 44f), NeonAssets.Japanese);
             clearCombo.color = NeonPalette.TextDim;
-            var nextButton = CreateButton(clear.transform, "Next Button", "NEXT", center, new Vector2(0f, -90f), buttonSize, true);
-            var clearRetryButton = CreateButton(clear.transform, "Retry Button", "RETRY", center, new Vector2(0f, -190f), buttonSize);
-            var clearStagesButton = CreateButton(clear.transform, "Stages Button", "STAGE SELECT", center, new Vector2(0f, -290f), buttonSize);
+            var nextButton = CreateButton(clear.transform, "Next Button", Texts.Next, center, new Vector2(0f, -90f), buttonSize, true);
+            var clearRetryButton = CreateButton(clear.transform, "Retry Button", Texts.Retry, center, new Vector2(0f, -190f), buttonSize);
+            var clearStagesButton = CreateButton(clear.transform, "Stages Button", Texts.StageSelect, center, new Vector2(0f, -290f), buttonSize);
             var sequence = clear.AddComponent<ClearSequence>();
             SetField(sequence, "stars", starImages);
             SetField(sequence, "bursts", bursts);
 
-            var pause = CreatePanel(area, "Pause Panel", "PAUSED", NeonPalette.Hero, 80f, -260f);
-            var resumeButton = CreateButton(pause.transform, "Resume Button", "RESUME", center, new Vector2(0f, -60f), buttonSize, true);
-            var pauseRetryButton = CreateButton(pause.transform, "Retry Button", "RETRY", center, new Vector2(0f, -160f), buttonSize);
-            var pauseStagesButton = CreateButton(pause.transform, "Stages Button", "STAGE SELECT", center, new Vector2(0f, -260f), buttonSize);
+            var pause = CreatePanel(area, "Pause Panel", Texts.Paused, NeonPalette.Hero, 80f, -260f);
+            var resumeButton = CreateButton(pause.transform, "Resume Button", Texts.Resume, center, new Vector2(0f, -60f), buttonSize, true);
+            var pauseRetryButton = CreateButton(pause.transform, "Retry Button", Texts.Retry, center, new Vector2(0f, -160f), buttonSize);
+            var pauseStagesButton = CreateButton(pause.transform, "Stages Button", Texts.StageSelect, center, new Vector2(0f, -260f), buttonSize);
+            var pauseRestartTutorialButton = CreateButton(pause.transform, "Restart Tutorial Button", Texts.RestartTutorial, center, new Vector2(0f, -160f), buttonSize);
+            var pauseQuitTutorialButton = CreateButton(pause.transform, "Quit Tutorial Button", Texts.QuitTutorial, center, new Vector2(0f, -260f), buttonSize);
+            pauseRestartTutorialButton.gameObject.SetActive(false);
+            pauseQuitTutorialButton.gameObject.SetActive(false);
+
+            // The end of the tutorial: one button, on to the game or back to the settings.
+            var lessonDone = CreatePanel(area, "Lesson Done Panel", Texts.TutorialDone, NeonPalette.Gold, 110f, -80f);
+            lessonDone.transform.Find("Title").GetComponent<Text>().fontSize = 44;
+            CreateText(lessonDone.transform, "Body", Texts.TutorialDoneBody, 30, TextAnchor.MiddleCenter, center, new Vector2(0f, 20f), new Vector2(480f, 46f), NeonAssets.Japanese)
+                .color = NeonPalette.TextDim;
+            var lessonDoneButton = CreateButton(lessonDone.transform, "Done Button", Texts.StartGame, center, new Vector2(0f, -80f), buttonSize, true);
+            SetField(lessonView, "donePanel", lessonDone);
+            SetField(lessonView, "doneButton", lessonDoneButton);
+            SetField(lessonView, "doneButtonLabel", lessonDoneButton.GetComponentInChildren<Text>());
 
             // Light over the whole screen (outside the safe area too): hit flashes and the red edges of damage.
             var edge = CreateImage(canvasGo.transform, "Edge Light", NeonAssets.Fx("edge"), center, Vector2.zero, Vector2.zero);
@@ -584,6 +613,8 @@ namespace MarkSlash.Editor
             SetField(hud, "resumeButton", resumeButton);
             SetField(hud, "pauseRetryButton", pauseRetryButton);
             SetField(hud, "pauseStagesButton", pauseStagesButton);
+            SetField(hud, "pauseRestartTutorialButton", pauseRestartTutorialButton);
+            SetField(hud, "pauseQuitTutorialButton", pauseQuitTutorialButton);
             SetField(hud, "clearStars", clearStars);
             SetField(hud, "clearScoreLabel", clearScore);
             SetField(hud, "clearBestLabel", clearBest);
@@ -594,8 +625,56 @@ namespace MarkSlash.Editor
             SetField(hud, "hpPips", hpPips);
             SetField(hud, "bossBar", bossFill);
 
-            overlay = new Overlay { flash = flash, edge = edge, popups = popups, callout = callout, banner = banner };
+            overlay = new Overlay { flash = flash, edge = edge, popups = popups, callout = callout, banner = banner, lesson = lessonView };
             return hud;
+        }
+
+        // The tutorial's card (what to do now), Skip, and the caption under its guide symbol.
+        static LessonView CreateLessonView(Transform area, Camera camera, Transform lessonGuide)
+        {
+            var root = CreateContainer(area, "Lesson");
+            var card = new GameObject("Card", typeof(RectTransform), typeof(Image));
+            card.transform.SetParent(root.transform, false);
+            Place((RectTransform)card.transform, new Vector2(0.5f, 1f), new Vector2(0f, -262f), new Vector2(660f, 204f));
+            var cardImage = card.GetComponent<Image>();
+            cardImage.sprite = NeonAssets.Ui("panel");
+            cardImage.type = Image.Type.Sliced;
+            cardImage.pixelsPerUnitMultiplier = 1.1f;
+            cardImage.color = Color.Lerp(Color.white, NeonPalette.Hero, 0.35f);
+            cardImage.raycastTarget = false;
+            SetField(card.AddComponent<ThemedImage>(), "slot", (int)ThemeSlot.Panel);
+            var top = new Vector2(0.5f, 1f);
+            var step = CreateText(card.transform, "Step", Texts.LessonStep(1, TutorialLesson.StepCount, Texts.LessonDrawTitle), 30, TextAnchor.UpperCenter,
+                top, new Vector2(0f, -26f), new Vector2(620f, 42f), NeonAssets.JapaneseHeavy);
+            step.color = Color.Lerp(NeonPalette.Hero, Color.white, 0.45f);
+            var body = CreateText(card.transform, "Body", Texts.LessonDrawBody, 24, TextAnchor.UpperCenter,
+                top, new Vector2(0f, -72f), new Vector2(620f, 118f), NeonAssets.Japanese);
+            body.lineSpacing = 1.05f;
+            card.SetActive(false);
+
+            var skip = CreateButton(root.transform, "Skip Button", Texts.Skip, new Vector2(1f, 0f), new Vector2(-24f, 24f), new Vector2(200f, 76f));
+            skip.gameObject.AddComponent<ButtonSound>();
+            skip.gameObject.SetActive(false);
+
+            var caption = new GameObject("Guide Caption", typeof(RectTransform));
+            caption.transform.SetParent(root.transform, false);
+            Place((RectTransform)caption.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(300f, 40f));
+            ((RectTransform)caption.transform).pivot = new Vector2(0.5f, 1f);
+            var anchor = caption.AddComponent<WorldPointAnchor>();
+            SetField(anchor, "worldCamera", camera);
+            SetField(anchor, "target", lessonGuide);
+            SetField(anchor, "offset", new Vector3(0f, -LessonGuideSize * 0.5f - 0.12f, 0f));
+            OnBackground(CreateText(caption.transform, "Text", Texts.LessonGuide, 24, TextAnchor.UpperCenter,
+                new Vector2(0.5f, 1f), Vector2.zero, new Vector2(300f, 36f), NeonAssets.Japanese));
+            caption.SetActive(false);
+
+            var view = root.AddComponent<LessonView>();
+            SetField(view, "card", card);
+            SetField(view, "stepLabel", step);
+            SetField(view, "bodyLabel", body);
+            SetField(view, "skipButton", skip);
+            SetField(view, "guideCaption", caption);
+            return view;
         }
 
         static Banner CreateBanner(Transform area)
@@ -624,9 +703,9 @@ namespace MarkSlash.Editor
                 raw.raycastTarget = false;
                 stripes[i] = raw;
             }
-            var title = CreateText(strip.transform, "Title", "STAGE 1", 70, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0f, 14f), new Vector2(900f, 90f), NeonAssets.HeadingBlack);
+            var title = CreateText(strip.transform, "Title", Texts.StageBanner(1), 64, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0f, 14f), new Vector2(660f, 90f), NeonAssets.JapaneseHeavy);
             AddOutline(title, new Color(0f, 0f, 0f, 0.5f), 2f);
-            var subtitle = CreateText(strip.transform, "Subtitle", "", 28, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0f, -46f), new Vector2(900f, 36f), NeonAssets.BodyBold);
+            var subtitle = CreateText(strip.transform, "Subtitle", Texts.StageBannerSub, 28, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0f, -46f), new Vector2(660f, 40f), NeonAssets.Japanese);
 
             var holder = new GameObject("Banner Holder", typeof(RectTransform));
             holder.transform.SetParent(area, false);
@@ -671,20 +750,20 @@ namespace MarkSlash.Editor
             SetField(glow, "halo", halo);
             SetField(ambience, "menu", (RectTransform)area);
             SetField(ambience, "passThrough", new Object[] { halo });
-            OnBackground(CreateText(main.transform, "Tagline", "DRAW THE SIGN  ·  SLASH THEM ALL", 28, TextAnchor.MiddleCenter,
-                center, new Vector2(0f, 222f), new Vector2(680f, 40f), NeonAssets.BodyBold));
+            OnBackground(CreateText(main.transform, "Tagline", Texts.Tagline, 30, TextAnchor.MiddleCenter,
+                center, new Vector2(0f, 222f), new Vector2(680f, 44f), NeonAssets.Japanese));
 
-            var play = CreateButton(main.transform, "Play Button", "PLAY", center, new Vector2(0f, 40f), buttonSize, true);
+            var play = CreateButton(main.transform, "Play Button", Texts.Play, center, new Vector2(0f, 40f), buttonSize, true);
             play.GetComponentInChildren<Text>().fontSize = 40;
-            var stageSelectButton = CreateButton(main.transform, "Stage Select Button", "STAGE SELECT", center, new Vector2(0f, -86f), buttonSize);
-            var settingsButton = CreateButton(main.transform, "Settings Button", "SETTINGS", center, new Vector2(0f, -202f), buttonSize);
-            var quit = CreateButton(main.transform, "Quit Button", "QUIT", center, new Vector2(0f, -318f), buttonSize);
+            var stageSelectButton = CreateButton(main.transform, "Stage Select Button", Texts.StageSelect, center, new Vector2(0f, -86f), buttonSize);
+            var settingsButton = CreateButton(main.transform, "Settings Button", Texts.Settings, center, new Vector2(0f, -202f), buttonSize);
+            var quit = CreateButton(main.transform, "Quit Button", Texts.Quit, center, new Vector2(0f, -318f), buttonSize);
             quit.gameObject.AddComponent<ButtonSound>();
-            OnBackground(CreateText(main.transform, "Version", $"v{Version}", 22, TextAnchor.LowerCenter,
-                new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(300f, 30f), NeonAssets.Body));
+            OnBackground(CreateText(main.transform, "Version", Texts.Version(Version), 22, TextAnchor.LowerCenter,
+                new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(300f, 32f), NeonAssets.Japanese));
 
             var select = CreateContainer(area, "Stage Select");
-            CreateHeader(select.transform, "Stage Select");
+            CreateHeader(select.transform, Texts.StageSelect);
             const int columns = 4, rows = 5;
             var cells = new Object[columns * rows];
             var cellSize = new Vector2(148f, 148f);
@@ -700,7 +779,7 @@ namespace MarkSlash.Editor
             var navSize = new Vector2(104f, 76f);
             var first = CreateButton(select.transform, "First Page Button", "<<", center, new Vector2(-276f, navY), navSize);
             var previous = CreateButton(select.transform, "Previous Page Button", "<", center, new Vector2(-160f, navY), navSize);
-            var pageLabel = OnBackground(CreateText(select.transform, "Page Label", "1-20", 30, TextAnchor.MiddleCenter, center, new Vector2(0f, navY), new Vector2(190f, 76f), NeonAssets.Heading));
+            var pageLabel = OnBackground(CreateText(select.transform, "Page Label", "1-20", 30, TextAnchor.MiddleCenter, center, new Vector2(0f, navY), new Vector2(190f, 76f), NeonAssets.Digits));
             var next = CreateButton(select.transform, "Next Page Button", ">", center, new Vector2(160f, navY), navSize);
             var last = CreateButton(select.transform, "Last Page Button", ">>", center, new Vector2(276f, navY), navSize);
             var selectBack = CreateBackButton(select.transform);
@@ -714,18 +793,19 @@ namespace MarkSlash.Editor
             select.SetActive(false);
 
             var settings = CreateContainer(area, "Settings");
-            var settingsHeader = CreateHeader(settings.transform, "Settings");
+            var settingsHeader = CreateHeader(settings.transform, Texts.Settings);
             settingsHeader.raycastTarget = true;
             var secretTap = settingsHeader.gameObject.AddComponent<TapCounter>();
-            var music = CreateVolumeRow(settings.transform, "Music", 250f, out var musicValue);
-            var sound = CreateVolumeRow(settings.transform, "Sound", 90f, out var soundValue);
-            var effects = CreateToggleRow(settings.transform, "Reduce Effects", "Reduce Effects", "No screen shake or flashes", -60f);
+            var music = CreateVolumeRow(settings.transform, "Music", Texts.Music, 250f, out var musicValue);
+            var sound = CreateVolumeRow(settings.transform, "Sound", Texts.Sound, 90f, out var soundValue);
+            var effects = CreateToggleRow(settings.transform, "Reduce Effects", Texts.ReduceEffects, Texts.ReduceEffectsCaption, -60f);
+            var settingsTutorial = CreateButton(settings.transform, "Tutorial Button", Texts.PlayTutorial, center, new Vector2(0f, -200f), new Vector2(340f, 80f));
             var logRow = new GameObject("Recognition Log", typeof(RectTransform));
             logRow.transform.SetParent(settings.transform, false);
-            Place((RectTransform)logRow.transform, center, new Vector2(0f, -230f), new Vector2(600f, 160f));
-            var logToggle = CreateToggleRow(logRow.transform, "Recognition Log Toggle", "Recognition Log", null, 0f, new Vector2(0.5f, 1f));
+            Place((RectTransform)logRow.transform, center, new Vector2(0f, -340f), new Vector2(600f, 160f));
+            var logToggle = CreateToggleRow(logRow.transform, "Recognition Log Toggle", Texts.RecognitionLog, null, 0f, new Vector2(0.5f, 1f));
             var logPath = OnBackground(CreateText(logRow.transform, "Path", "", 20, TextAnchor.UpperLeft,
-                new Vector2(0.5f, 1f), new Vector2(0f, -80f), new Vector2(600f, 80f), NeonAssets.Body));
+                new Vector2(0.5f, 1f), new Vector2(0f, -80f), new Vector2(600f, 80f), NeonAssets.Japanese));
             logPath.horizontalOverflow = HorizontalWrapMode.Wrap;
             logRow.SetActive(false);
             var settingsBack = CreateBackButton(settings.transform);
@@ -741,10 +821,26 @@ namespace MarkSlash.Editor
             SetField(settingsView, "recognitionLogPath", logPath);
             settings.SetActive(false);
 
+            // Asked each time Play is pressed.
+            var prompt = CreatePanel(area, "Tutorial Prompt", Texts.TutorialPrompt, NeonPalette.Hero, 100f, -150f);
+            var promptTitle = prompt.transform.Find("Title").GetComponent<Text>();
+            promptTitle.fontSize = 42;
+            ((RectTransform)promptTitle.transform).sizeDelta = new Vector2(480f, 130f);
+            ((RectTransform)prompt.transform.Find("Rule")).anchoredPosition = new Vector2(0f, 18f);
+            var promptSize = new Vector2(340f, 84f);
+            // Both plain buttons; the screen lights the suggested one each time it asks.
+            var yes = CreateButton(prompt.transform, "Yes Button", Texts.Yes, center, new Vector2(0f, -50f), promptSize);
+            var no = CreateButton(prompt.transform, "No Button", Texts.No, center, new Vector2(0f, -150f), promptSize);
+            ButtonLook.SetPrimary(yes, true);
+
             var themeApplier = CreateThemeApplier(theme);
             var soundPlayer = CreateSoundPlayer(sounds, canvasGo);
 
             var title = new GameObject("Title").AddComponent<TitleScreen>();
+            SetField(title, "tutorialPrompt", prompt);
+            SetField(title, "tutorialYesButton", yes);
+            SetField(title, "tutorialNoButton", no);
+            SetField(title, "settingsTutorialButton", settingsTutorial);
             SetField(title, "stageDatabase", database);
             SetField(title, "themeApplier", themeApplier);
             SetField(title, "sound", soundPlayer);
@@ -793,8 +889,8 @@ namespace MarkSlash.Editor
 
         static Text CreateHeader(Transform parent, string title)
         {
-            var header = OnBackground(CreateText(parent, "Header", title.ToUpperInvariant(), 50, TextAnchor.MiddleCenter,
-                new Vector2(0.5f, 1f), new Vector2(0f, -46f), new Vector2(640f, 80f), NeonAssets.HeadingBlack));
+            var header = OnBackground(CreateText(parent, "Header", title, 50, TextAnchor.MiddleCenter,
+                new Vector2(0.5f, 1f), new Vector2(0f, -46f), new Vector2(640f, 80f), NeonAssets.JapaneseHeavy));
             var rule = CreateImage(parent, "Header Rule", NeonAssets.Ui("rule"), new Vector2(0.5f, 1f), new Vector2(0f, -112f), new Vector2(420f, 16f));
             rule.color = NeonPalette.Hero;
             return header;
@@ -802,7 +898,7 @@ namespace MarkSlash.Editor
 
         static Button CreateBackButton(Transform parent)
         {
-            var back = CreateButton(parent, "Back Button", "BACK", new Vector2(0.5f, 0f), new Vector2(0f, 34f), new Vector2(280f, 80f));
+            var back = CreateButton(parent, "Back Button", Texts.Back, new Vector2(0.5f, 0f), new Vector2(0f, 34f), new Vector2(280f, 80f));
             back.gameObject.AddComponent<ButtonSound>();
             return back;
         }
@@ -824,7 +920,7 @@ namespace MarkSlash.Editor
             image.color = Color.Lerp(Color.white, NeonPalette.Hero, 0.55f);
             var label = button.GetComponentInChildren<Text>();
             label.fontSize = 46;
-            label.font = NeonAssets.HeadingBlack;
+            label.font = NeonAssets.DigitsBlack;
             var labelRect = (RectTransform)label.transform;
             labelRect.anchorMin = new Vector2(0f, 0.34f);
             labelRect.anchorMax = Vector2.one;
@@ -870,13 +966,13 @@ namespace MarkSlash.Editor
             return view;
         }
 
-        static Slider CreateVolumeRow(Transform parent, string label, float y, out Text value)
+        static Slider CreateVolumeRow(Transform parent, string name, string label, float y, out Text value)
         {
             var center = new Vector2(0.5f, 0.5f);
-            OnBackground(CreateText(parent, label + " Label", label.ToUpperInvariant(), 30, TextAnchor.MiddleLeft, center, new Vector2(-150f, y + 46f), new Vector2(300f, 50f), NeonAssets.Heading));
-            value = OnBackground(CreateText(parent, label + " Value", "100%", 30, TextAnchor.MiddleRight, center, new Vector2(150f, y + 46f), new Vector2(300f, 50f), NeonAssets.Heading));
+            OnBackground(CreateText(parent, name + " Label", label, 30, TextAnchor.MiddleLeft, center, new Vector2(-150f, y + 46f), new Vector2(300f, 50f), NeonAssets.JapaneseHeavy));
+            value = OnBackground(CreateText(parent, name + " Value", "100%", 30, TextAnchor.MiddleRight, center, new Vector2(150f, y + 46f), new Vector2(300f, 50f), NeonAssets.Digits));
             var go = DefaultControls.CreateSlider(UiResources());
-            go.name = label + " Slider";
+            go.name = name + " Slider";
             go.transform.SetParent(parent, false);
             Place((RectTransform)go.transform, center, new Vector2(0f, y - 12f), new Vector2(600f, 56f));
             var slider = go.GetComponent<Slider>();
@@ -931,8 +1027,8 @@ namespace MarkSlash.Editor
             checkImage.color = NeonPalette.Hero;
             var text = go.GetComponentInChildren<Text>();
             text.text = label;
-            text.font = NeonAssets.BodyBold;
-            text.fontSize = 34;
+            text.font = NeonAssets.Japanese;
+            text.fontSize = 32;
             text.alignment = TextAnchor.MiddleLeft;
             var labelRect = (RectTransform)text.transform;
             labelRect.offsetMin = new Vector2(76f, 0f);
@@ -941,7 +1037,7 @@ namespace MarkSlash.Editor
             if (caption != null)
             {
                 var c = OnBackground(CreateText(go.transform, "Caption", caption, 24, TextAnchor.UpperLeft,
-                    new Vector2(0f, 0f), new Vector2(76f, -4f), new Vector2(520f, 32f), NeonAssets.Body));
+                    new Vector2(0f, 0f), new Vector2(76f, -4f), new Vector2(520f, 34f), NeonAssets.Japanese));
                 ((RectTransform)c.transform).pivot = new Vector2(0f, 1f);
             }
             go.AddComponent<ButtonFeel>();
@@ -979,8 +1075,8 @@ namespace MarkSlash.Editor
             cardImage.pixelsPerUnitMultiplier = 1.1f;
             cardImage.color = Color.Lerp(Color.white, accent, 0.35f);
             SetField(card.AddComponent<ThemedImage>(), "slot", (int)ThemeSlot.Panel);
-            var titleText = CreateText(panel.transform, "Title", title, 54, TextAnchor.MiddleCenter,
-                new Vector2(0.5f, 0.5f), new Vector2(0f, titleY), new Vector2(620f, 90f), NeonAssets.HeadingBlack);
+            var titleText = CreateText(panel.transform, "Title", title, 52, TextAnchor.MiddleCenter,
+                new Vector2(0.5f, 0.5f), new Vector2(0f, titleY), new Vector2(480f, 90f), NeonAssets.JapaneseHeavy);
             titleText.color = Color.Lerp(accent, Color.white, 0.3f);
             AddOutline(titleText, NeonAssets.Tint(accent, 0.45f), 2.5f);
             var rule = CreateImage(panel.transform, "Rule", NeonAssets.Ui("rule"), new Vector2(0.5f, 0.5f), new Vector2(0f, titleY - 52f), new Vector2(380f, 14f));
@@ -1050,7 +1146,7 @@ namespace MarkSlash.Editor
             image.sprite = NeonAssets.Ui(primary ? "button_primary" : "button");
             image.type = Image.Type.Sliced;
             image.pixelsPerUnitMultiplier = 1.5f;
-            image.color = primary ? Color.Lerp(Color.white, NeonPalette.AccentHot, 0.8f) : Color.Lerp(Color.white, NeonPalette.Hero, 0.7f);
+            image.color = primary ? ButtonLook.PrimaryTint : ButtonLook.PlainTint;
             var button = go.GetComponent<Button>();
             var colors = button.colors;
             colors.normalColor = Color.white;
@@ -1065,7 +1161,7 @@ namespace MarkSlash.Editor
             nav.mode = Navigation.Mode.None;
             button.navigation = nav;
 
-            var text = CreateText(go.transform, "Text", label, primary ? 34 : 30, TextAnchor.MiddleCenter, Vector2.zero, Vector2.zero, Vector2.zero, NeonAssets.Heading);
+            var text = CreateText(go.transform, "Text", label, primary ? 34 : 30, TextAnchor.MiddleCenter, Vector2.zero, Vector2.zero, Vector2.zero, NeonAssets.JapaneseHeavy);
             Stretch((RectTransform)text.transform);
             text.color = primary ? Color.white : NeonPalette.Text;
             SetField(go.AddComponent<ThemedImage>(), "slot", (int)ThemeSlot.Button);
