@@ -39,6 +39,7 @@ namespace MarkSlash.Recognition
     // - strokes are scaled uniformly by their RMS radius, so lines keep their orientation
     // - rotation is searched only within +-AngleRange, since | and - must stay distinct
     // - templates are also matched reversed, and closed shapes from several start points
+    // - V, ^ and Z also have templates with a shorter first or last segment (SymbolShapes.Variants)
     // - the distance includes a small direction term, which rejects zigzags
     // - a match that is too close to a different symbol is rejected
     public sealed class UnistrokeRecognizer
@@ -68,7 +69,11 @@ namespace MarkSlash.Recognition
         {
             var recognizer = new UnistrokeRecognizer();
             foreach (var id in SymbolShapes.All)
+            {
                 recognizer.AddTemplate(id, SymbolShapes.Get(id), SymbolShapes.IsClosed(id));
+                foreach (var variant in SymbolShapes.Variants(id))
+                    recognizer.AddTemplate(id, variant, false);
+            }
             return recognizer;
         }
 
